@@ -145,7 +145,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--ac);outline-offs
 #main,#side,#rail,.tw,.pop,#pal>div,#mod .mc{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 .rise>*{animation:none!important}
 /* ---------- Urgent hiring ---------- */
-.pol{display:grid;gap:8px;margin-top:12px;max-height:340px;overflow:auto}.pori{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:10px 12px;border-radius:14px;background:var(--s2,rgba(127,127,127,.08))}.pori small{display:block;opacity:.7;margin-top:2px}.pori.on{outline:2px solid var(--ac);background:color-mix(in srgb,var(--ac) 12%,transparent)}.pook{font-weight:700;color:var(--ac);white-space:nowrap}.pofetch{margin-bottom:16px}
+.pol{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;margin-top:14px;max-height:560px;overflow:auto;padding:3px}.pocard{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;border-radius:18px;overflow:hidden;background:var(--s2,rgba(127,127,127,.08));transition:transform .15s,box-shadow .2s}.pocard:hover{transform:translateY(-2px)}.pocard:focus-visible{outline:2px solid var(--ac)}.pocard.on{box-shadow:0 0 0 3px var(--ac)}.poph{position:relative;display:block;aspect-ratio:16/9;background:color-mix(in srgb,var(--ac) 18%,transparent)}.poph img{width:100%;height:100%;object-fit:cover;display:block}.poph i{position:absolute;inset:0;display:grid;place-items:center;font-style:normal;font-size:34px;font-weight:700;opacity:.5}.pock{position:absolute;right:10px;top:10px;width:30px;height:30px;border-radius:50%;background:var(--ac);color:#fff;display:grid;place-items:center}.pob{display:flex;flex-direction:column;gap:4px;padding:12px 14px 14px}.pob>b{font-size:16px}.pob>span{font-size:13px;opacity:.8;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.pob small{opacity:.65;font-size:12px}.podone{position:sticky;bottom:0;display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:14px;padding:12px 4px 2px;background:var(--s1)}.poquick .eox{display:none!important}
 .ugroom{position:relative;display:grid;grid-template-columns:1.15fr 1fr 1fr;gap:16px;align-items:start;margin-bottom:22px}
 @media(max-width:1100px){.ugroom{grid-template-columns:1fr 1fr}.ugroom>.ugs:first-child{grid-column:1/-1}}
 @media(max-width:720px){.ugroom{grid-template-columns:1fr}}
@@ -1781,25 +1781,30 @@ const poCat=c=>PO_CAT[c]||(EJ_CATS.find(([k])=>String(c||'').startsWith(k))||['g
 LOADERS.poster=function(){ugWhere('rw');ugMe().then(()=>refreshMain())};
 function poFetch(fresh){PO.busy=true;PO.err='';refreshMain();api('/api/poster/openjobs'+(fresh?'?fresh=1':'')).then(d=>{PO.jobs=d.jobs||[];PO.busy=false;refreshMain();setTimeout(()=>{const i=$('#poq');i&&i.focus()},50)}).catch(e=>{PO.err=e.message;PO.busy=false;refreshMain()})}
 function poList(){if(PO.busy)return'<p class=sub>Fetching the open jobs…</p>';if(PO.err)return`<p class=bad>${esc(PO.err)}</p>`;if(!PO.jobs)return'';
- const q=PO.q.trim().toLowerCase(),L=PO.jobs.filter(j=>!q||(j.title+' '+(j.category||'')+' '+(j.location||'')).toLowerCase().includes(q));
- L.sort((a,b)=>(b.id==PO.done)-(a.id==PO.done));
- return`<div class=pol>${L.length?L.map(j=>{const on=j.id==PO.done;return`<div class="pori${on?' on':''}"><div><b>${esc(j.title)}</b><small>${esc((EJ_CATS.find(c=>c[0]==poCat(j.category))||[,''])[1])} · ${esc(j.location||'')} · ${(j.requirements||[]).length} requirements</small></div>${on?'<span class=pook>✓ Done</span>':`<button type=button class="b p" data-a="podone|${esc(j.id)}">Done</button>`}</div>`}).join(''):`<div class=empty>No open job matches “${esc(PO.q)}”.</div>`}</div>`}
+ const q=PO.q.trim().toLowerCase(),L=PO.jobs.filter(j=>!q||(j.title+' '+(j.category||'')+' '+(j.location||'')+' '+(j.summary||'')).toLowerCase().includes(q)),S=ejSite();
+ return`<div class=pol>${L.length?L.map(j=>{const on=j.id==PO.tap,cat=(EJ_CATS.find(c=>c[0]==poCat(j.category))||[,''])[1];return`<button type=button class="pocard${on?' on':''}" data-a="potap|${esc(j.id)}" aria-pressed=${on}><span class=poph>${j.pic?`<img src="${esc(S+j.pic)}" alt="" loading=lazy>`:`<i>${esc((j.title||'J')[0])}</i>`}${on?'<b class=pock>✓</b>':''}</span><span class=pob><small>${esc(cat)}</small><b>${esc(j.title)}</b><span>${esc(j.summary||'')}</span><small>📍 ${esc(j.location||'')} · ${(j.requirements||[]).length} requirements</small></span></button>`}).join(''):`<div class=empty>No open job matches “${esc(PO.q)}”.</div>`}</div>`}
 V.poster=function(){const g=ui.ug,m=g.me;
  if(!m)return'<h1>Vacancy poster</h1><div class=empty>Loading…</div>';
  if(!m.signedIn||!m.post)return`<h1>Vacancy poster</h1><div class="uggate"><div class=ugmark>🔒</div><h2>Posting isn’t given to you</h2><p>Admin gives the power to publish jobs in Grant power or Urgent hiring → Access. When you have it, this room opens by itself.</p></div>`;
  setTimeout(()=>{ugHydrate($('#main'));ejLiquidInit()},0);
- const f=eo().f,vac=!!f.vac;
- return`<h1>Vacancy poster</h1><p class=sub>${vac?'Vacancy life cycle · your Post step: the vacancy is filled in — check it, add photos, then publish.':'Post a job in seconds — on its own, without the Vacancy life cycle. Fetch a job from Open jobs: everything it has is filled in. You add the pay, the place, how many people and the applicant limit.'}</p>
- ${vac?'':`<section class="ugs wide pofetch"><div class=row style="gap:10px;flex-wrap:wrap;align-items:center"><button class="b p" data-a="pofetch">${PO.jobs?'↻ Fetch again':'⤓ Fetch open jobs'}</button>${PO.jobs?`<input id=poq type=search placeholder="Type a job, e.g. waiter" value="${esc(PO.q)}" autocomplete=off style="flex:1;min-width:180px" aria-label="Find an open job"><small class=sub>${PO.jobs.length} open jobs</small>`:'<small class=sub>Brings every job in the website’s Open jobs.</small>'}${f.title?`<button class=b data-a="poclear">Start empty</button>`:''}</div>${poList()}</section>`}
- <div class=ugstack><section class="ugs wide ugpub">${eoRoot()}</section></div>`};
+ const f=eo().f,vac=!!f.vac,tj=PO.tap&&(PO.jobs||[]).find(j=>j.id==PO.tap);
+ // edit mode: a fetched job (or the life cycle's vacancy) shows only pay, place, how many, applicant limit and who may apply; the rest on request
+ if(vac||PO.done){const quick=!PO.more;
+  return`<h1>Vacancy poster</h1><p class=sub>${vac?'Vacancy life cycle · your Post step: the vacancy is filled in.':`Editing <b>${esc(f.title||'')}</b> from Open jobs — everything it has is filled in.`} Add the pay, the place, how many people and the applicant limit, then publish. ${vac?'':'<button class=b data-a="poback">← Back to the open jobs</button>'}</p>
+  <div class=ugstack><section class="ugs wide ugpub ${quick?'poquick':''}">${eoRoot()}<p style="margin-top:6px"><button class=b data-a="pomore">${quick?'＋ Edit more: requirements, benefits, description…':'− Show only the quick fields'}</button></p></section></div>`}
+ return`<h1>Vacancy poster</h1><p class=sub>Post a job in seconds, on its own — without the Vacancy life cycle. Fetch the website’s open jobs, tap the one you want, then Done: it opens ready to post, and you only add the pay, place and how many.</p>
+ <section class="ugs wide pofetch"><div class=row style="gap:10px;flex-wrap:wrap;align-items:center"><button class="b ${PO.jobs?'':'p'}" data-a="pofetch">${PO.jobs?'↻ Fetch again':'⤓ Fetch open jobs'}</button>${PO.jobs?`<input id=poq type=search placeholder="Type a job, e.g. waiter" value="${esc(PO.q)}" autocomplete=off style="flex:1;min-width:180px" aria-label="Find an open job"><small class=sub>${PO.jobs.length} open jobs</small>`:'<small class=sub>Brings every job in the website’s Open jobs, as they are.</small>'}</div>${poList()}
+ ${PO.jobs?`<div class=podone><span>${tj?`✓ <b>${esc(tj.title)}</b> chosen`:'Tap a job to choose it'}</span><button class="vfgo" data-a="podone" ${tj?'':'disabled'}>Done</button></div>`:''}</section>`};
 Object.assign(A,{
  pofetch(){poFetch(!!PO.jobs)},
- podone(id){const j=(PO.jobs||[]).find(x=>x.id==id);if(!j)return;const e=eo(),old=e.f||{};PO.done=id;
-  const desc=[j.summary,j.description].filter(Boolean).join(' ').slice(0,400),day=(j.day||[]).length?'\n'+(j.day||[]).map(x=>'• '+x).join('\n'):'';
-  e.f={life:old.life||'24',ben:old.ben||[],title:j.title,cat:poCat(j.category),loc:j.location||'',desc:(desc+day).slice(0,400),req:(j.requirements||[]).slice(0,8).join('\n'),r_g:j.gender||'',from:'open:'+j.id};
-  e.sel=null;haptic('success');toast('✓ '+j.title+' is filled in — add the pay, place and how many');refreshMain();
-  setTimeout(()=>{const fm=$('#eof');if(fm){eoLive();eoVaultSoon();const s=fm.salMin;s&&(s.scrollIntoView({behavior:'smooth',block:'center'}),s.focus({preventScroll:true}))}},80)},
- poclear(){const e=eo();e.f={life:'24',ben:[]};e.sel=null;PO.done=null;refreshMain()}});
+ potap(id){PO.tap=PO.tap==id?null:id;haptic('soft');const y=$('#main').scrollTop;refreshMain();$('#main').scrollTop=y},
+ podone(){const j=(PO.jobs||[]).find(x=>x.id==PO.tap);if(!j)return;const e=eo(),old=e.f||{};PO.done=j.id;PO.more=false;
+  const desc=[j.summary,j.description].filter(Boolean).join(' '),day=(j.day||[]).length?'\nWhat you do: '+(j.day||[]).join('; ')+'.':'';
+  e.f={life:old.life||'24',ben:old.ben||[],title:j.title,cat:poCat(j.category),loc:j.location||'',desc:(desc+day).slice(0,400),req:(j.requirements||[]).slice(0,8).join('\n')};
+  e.sel=null;haptic('success');refreshMain();$('#main').scrollTop=0;
+  setTimeout(()=>{const fm=$('#eof');if(fm){eoLive();eoVaultSoon();const s=fm.salMin;s&&s.focus({preventScroll:true})}},80)},
+ poback(){PO.done=null;PO.more=false;const e=eo();e.f={life:'24',ben:[]};e.sel=null;refreshMain()},
+ pomore(){eoRead();PO.more=!PO.more;refreshMain()}});
 document.addEventListener('input',e=>{if(e.target.id!='poq')return;PO.q=e.target.value;const l=$('.pol');if(l){const w=document.createElement('div');w.innerHTML=poList();l.replaceWith(w.firstElementChild)}},true);
 
 // Admin's decision: the whole journey runs in the Vacancy life cycle. This room is kept (nothing deleted) but locked and blurred.
@@ -1986,21 +1991,21 @@ function eoTplLine(){const f=eo().f,t=String(f.title||'').trim();if(!t)return'Te
 function eoForm(){const f=eo().f;return`<form class=ugf id=eof autocomplete=off>${vfEoBanner()}
  <label>Job title<input name=title maxlength=80 placeholder="5 waiters for tonight" value="${esc(f.title||'')}"></label>
  <div class=eovault id=eovault>${eoVault()}</div>
- <div class=ug2><label>Category<select name=cat>${EJ_CATS.map(([k,l])=>`<option value=${k} ${(f.cat||'gen')==k?'selected':''}>${l}</option>`).join('')}</select></label>
+ <div class="ug2 eox"><label>Category<select name=cat>${EJ_CATS.map(([k,l])=>`<option value=${k} ${(f.cat||'gen')==k?'selected':''}>${l}</option>`).join('')}</select></label>
  <label>Type of work<select name=type><option value="">—</option>${EO_TYPE.map(t=>`<option ${f.type==t?'selected':''}>${t}</option>`).join('')}</select></label></div>
- <div class=ug2>${ugCtSel(f.country)}<label>Paid in<select name=cur>${[...new Set([ugCurF(f.country),'USD','EUR','RWF'])].map(c=>`<option ${(f.cur||ugCurF(f.country))==c?'selected':''}>${c}</option>`).join('')}</select></label></div>
+ <div class="ug2 eox">${ugCtSel(f.country)}<label>Paid in<select name=cur>${[...new Set([ugCurF(f.country),'USD','EUR','RWF'])].map(c=>`<option ${(f.cur||ugCurF(f.country))==c?'selected':''}>${c}</option>`).join('')}</select></label></div>
  <div class=ug3><label><span data-ugcur=from>Pay from (${esc(f.cur||ugCurF(f.country))})</span><input name=salMin inputmode=numeric placeholder="${(f.country||'RW')=='RW'?'150000':'1500'}" value="${esc(f.salMin||'')}"></label><label><span data-ugcur=to>Pay up to (${esc(f.cur||ugCurF(f.country))})</span><input name=salMax inputmode=numeric placeholder="${(f.country||'RW')=='RW'?'250000':'2000'}" value="${esc(f.salMax||'')}"></label>
  <label>Paid<select name=per>${EO_PER.map(([k,l])=>`<option value=${k} ${(f.per||'month')==k?'selected':''}>${l}</option>`).join('')}</select></label></div>
  <label class=ugck><input type=checkbox name=neg ${f.neg?'checked':''}> Pay is negotiable</label>
  <div class=ug2><label>Where<input name=loc maxlength=80 placeholder="${ugIsAb()?'Doha':'Kigali, Kimihurura'}" value="${esc(f.loc||'')}"></label><label>How many people<input name=open inputmode=numeric placeholder="1" value="${esc(f.open||'')}"></label></div>
  <label class=eocap>Applicant limit${f.vac?' <small>(required for a vacancy)</small>':' <small>(optional)</small>'}<input name=cap inputmode=numeric maxlength=3 placeholder="${f.vac?'For example 5':'No limit'}" value="${esc(f.cap||'')}"><small>When this many people have applied, the job stops taking applications. It stays on the website blurred and marked Full until it ends.</small></label>
- <div class=ug2><label>Experience<input name=exp maxlength=60 placeholder="1 year or more" value="${esc(f.exp||'')}"></label><label>Education<input name=edu maxlength=60 placeholder="Secondary school" value="${esc(f.edu||'')}"></label></div>
- <label>Requirements <small>(one per line)</small><textarea name=req rows=3 maxlength=500 placeholder="Speaks Kinyarwanda and English&#10;Can start tomorrow">${esc(f.req||'')}</textarea></label>
- <div class=eoben><span>They also get</span>${EO_BEN.map(b=>`<label class=eochip><input type=checkbox name=ben value="${b}" ${(f.ben||[]).includes(b)?'checked':''}><i>${b}</i></label>`).join('')}</div>
- <label>Description<textarea name=desc rows=3 maxlength=400 placeholder="What the person will do, hours, what to bring…">${esc(f.desc||'')}</textarea></label>
+ <div class="ug2 eox"><label>Experience<input name=exp maxlength=60 placeholder="1 year or more" value="${esc(f.exp||'')}"></label><label>Education<input name=edu maxlength=60 placeholder="Secondary school" value="${esc(f.edu||'')}"></label></div>
+ <label class=eox>Requirements <small>(one per line)</small><textarea name=req rows=3 maxlength=500 placeholder="Speaks Kinyarwanda and English&#10;Can start tomorrow">${esc(f.req||'')}</textarea></label>
+ <div class="eoben eox"><span>They also get</span>${EO_BEN.map(b=>`<label class=eochip><input type=checkbox name=ben value="${b}" ${(f.ben||[]).includes(b)?'checked':''}><i>${b}</i></label>`).join('')}</div>
+ <label class=eox>Description<textarea name=desc rows=3 maxlength=400 placeholder="What the person will do, hours, what to bring…">${esc(f.desc||'')}</textarea></label>
  ${ugRulesHTML(f)}
- <div class=ug2><label>How long it stays up<select name=life>${UGLIFE.map(([v,l])=>`<option value=${v} ${(f.life||'24')==v?'selected':''}>${l}</option>`).join('')}</select></label><label id=eountil ${f.life=='custom'?'':'hidden'}>Ends at<input type=datetime-local name=until value="${esc(f.until||'')}"></label></div>
- <label>Template <select name=tpl><option value="">Choose for me (recommended)</option>${Object.entries(EJ_TPL).map(([k,T])=>`<option value=${k} ${f.tpl==k?'selected':''}>${T.n}</option>`).join('')}</select></label>
+ <div class="ug2 eox"><label>How long it stays up<select name=life>${UGLIFE.map(([v,l])=>`<option value=${v} ${(f.life||'24')==v?'selected':''}>${l}</option>`).join('')}</select></label><label id=eountil ${f.life=='custom'?'':'hidden'}>Ends at<input type=datetime-local name=until value="${esc(f.until||'')}"></label></div>
+ <label class=eox>Template <select name=tpl><option value="">Choose for me (recommended)</option>${Object.entries(EJ_TPL).map(([k,T])=>`<option value=${k} ${f.tpl==k?'selected':''}>${T.n}</option>`).join('')}</select></label>
 </form>`}
 function eoStack(){const L=eo().list;return L.length?L.map((x,i)=>`<div class="eotab${eo().sel==x.id?' on':''}" data-id="${x.id}" role=button tabindex=0 data-a="eosel|${x.id}" style="--i:${i}"><span class=eoth>${ejPhotoCard({title:x.post.title,tpl:x.post.tpl,meta:x.post.meta},true)}</span><span class=eott><b>${esc(x.post.title)}</b><small>${esc(x.post.meta.loc)} · ${esc(UGLIFE.find(l=>l[0]==x.life)?.[1]||'until '+(x.until||'').slice(0,10))}</small></span><button class=eox data-a="eodel|${x.id}" aria-label="Remove ${esc(x.post.title)}">✕</button></div>`).join(''):'<div class=eoempty>Finished jobs slide in here, like tabs.</div>'}
 function eoPanel(){const e=eo(),sel=e.sel!=null?e.list.find(x=>x.id==e.sel):null,n=e.list.length;

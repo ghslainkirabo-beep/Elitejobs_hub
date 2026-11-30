@@ -574,7 +574,11 @@ const server = http.createServer((req, res) => {
       if (!global.__oj || Date.now() - global.__oj.t > 5 * 60e3 || /fresh=1/.test(req.url)) {
         const r = await fetch(site + '/openjobs.json', { signal: AbortSignal.timeout(15000), headers: { 'Cache-Control': 'no-cache' } });
         if (!r.ok) throw Object.assign(new Error('The website’s open jobs could not be read (' + r.status + '). Try again in a minute.'), { code: 502 });
-        const d = await r.json(); global.__oj = { t: Date.now(), jobs: Array.isArray(d.jobs) ? d.jobs : [] };
+        const d = await r.json(), jobs = Array.isArray(d.jobs) ? d.jobs : [];
+        // the same photo each job shows on the website (its job or field default photos)
+        let fp = {}; try { fp = await (await fetch(site + '/api/fieldpics', { signal: AbortSignal.timeout(15000) })).json() || {}; } catch (e) { /* cards without photos */ }
+        for (const j of jobs) { const w = String(j.title || '').toLowerCase().split(/[^a-z]+/).filter(Boolean); const k = w.map(x => 'job:' + x).find(x => fp[x] && fp[x].length); j.pic = ((k && fp[k]) || fp['field:' + j.category] || [])[0] || ''; }
+        global.__oj = { t: Date.now(), jobs };
       }
       return { jobs: global.__oj.jobs, at: global.__oj.t };
     });
