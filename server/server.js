@@ -564,6 +564,21 @@ const server = http.createServer((req, res) => {
 
   // ---- Vacancy flow + Elitejobs database (grants and passkeys by Admin) ----
   // job photos from Pixabay (the key stays on this server; chosen photos are stored on our website)
+  if (p === '/api/poster/openjobs') {
+    const me = whoFrom(req);
+    const run = fn => Promise.resolve().then(fn).then(r => json(res, 200, r)).catch(e => json(res, e.code >= 400 && e.code < 600 ? e.code : 400, { error: e.message || String(e) }));
+    // Vacancy poster → Fetch: the website's open jobs, to post one as an urgent job in seconds
+    return run(async () => {
+      if (!hasIT(req)) urgent.need(me, 'post');
+      const site = urgent.siteOf() || 'https://elitejobsrwanda.com';
+      if (!global.__oj || Date.now() - global.__oj.t > 5 * 60e3 || /fresh=1/.test(req.url)) {
+        const r = await fetch(site + '/openjobs.json', { signal: AbortSignal.timeout(15000), headers: { 'Cache-Control': 'no-cache' } });
+        if (!r.ok) throw Object.assign(new Error('The website’s open jobs could not be read (' + r.status + '). Try again in a minute.'), { code: 502 });
+        const d = await r.json(); global.__oj = { t: Date.now(), jobs: Array.isArray(d.jobs) ? d.jobs : [] };
+      }
+      return { jobs: global.__oj.jobs, at: global.__oj.t };
+    });
+  }
   if (p.startsWith('/api/photos/')) {
     const me = whoFrom(req), q = url.searchParams;
     const run = fn => Promise.resolve().then(fn).then(r => json(res, 200, r)).catch(e => json(res, e.code >= 400 && e.code < 600 ? e.code : 400, { error: e.message || String(e) }));
@@ -667,6 +682,7 @@ const server = http.createServer((req, res) => {
     const run = fn => Promise.resolve().then(fn).then(r => json(res, 200, r)).catch(e => json(res, e.code >= 400 && e.code < 600 ? e.code : 400, { error: e.message || String(e) }));
     if (p === '/api/urgent/cfg' && !post) return run(() => { if (!hasIT(req)) urgent.need(me, 'admin'); return urgent.cfgView(); });
     if (p === '/api/urgent/me') return run(() => Object.assign(urgent.me(me), { signedIn: !!me }));
+
     if (p === '/api/urgent/room' && post) return readBody(req, 1e3, buf => run(() => urgent.setRoom(me, !!JSON.parse(buf.toString() || '{}').closed, hasIT(req))));
     if (p === '/api/devices' && !post) return run(() => deviceList(me, hasIT(req)));
     if (p === '/api/devices' && post) return readBody(req, 1e4, buf => run(() => { const b = JSON.parse(buf.toString() || '{}'); return approveDevice(me, b.id, !!b.ok, hasIT(req)); }));
