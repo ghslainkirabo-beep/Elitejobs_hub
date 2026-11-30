@@ -577,7 +577,7 @@ const server = http.createServer((req, res) => {
         const d = await r.json(), jobs = Array.isArray(d.jobs) ? d.jobs : [];
         // the same photo each job shows on the website (its job or field default photos)
         let fp = {}; try { fp = await (await fetch(site + '/api/fieldpics', { signal: AbortSignal.timeout(15000) })).json() || {}; } catch (e) { /* cards without photos */ }
-        for (const j of jobs) { const w = String(j.title || '').toLowerCase().split(/[^a-z]+/).filter(Boolean); const k = w.map(x => 'job:' + x).find(x => fp[x] && fp[x].length); j.pic = ((k && fp[k]) || fp['field:' + j.category] || [])[0] || ''; }
+        for (const j of jobs) { const w = String(j.title || '').toLowerCase().split(/[^a-z]+/).filter(Boolean); const k = w.map(x => 'job:' + x).find(x => fp[x] && fp[x].length); j.pics = ((k && fp[k]) || fp['field:' + j.category] || []).slice(0, 3); j.pic = j.pics[0] || ''; }
         global.__oj = { t: Date.now(), jobs };
       }
       return { jobs: global.__oj.jobs, at: global.__oj.t };

@@ -1799,11 +1799,13 @@ Object.assign(A,{
  pofetch(){poFetch(!!PO.jobs)},
  potap(id){PO.tap=PO.tap==id?null:id;haptic('soft');const y=$('#main').scrollTop;refreshMain();$('#main').scrollTop=y},
  podone(){const j=(PO.jobs||[]).find(x=>x.id==PO.tap);if(!j)return;const e=eo(),old=e.f||{};PO.done=j.id;PO.more=false;
-  const desc=[j.summary,j.description].filter(Boolean).join(' '),day=(j.day||[]).length?'\nWhat you do: '+(j.day||[]).join('; ')+'.':'';
-  e.f={life:old.life||'24',ben:old.ben||[],title:j.title,cat:poCat(j.category),loc:j.location||'',desc:(desc+day).slice(0,400),req:(j.requirements||[]).slice(0,8).join('\n')};
+  const desc=[j.summary,j.description].filter(Boolean).join(' ');
+  e.f={life:old.life||'24',ben:old.ben||[],title:j.title,cat:poCat(j.category),loc:j.location||'',desc:desc.slice(0,400),req:(j.requirements||[]).slice(0,8).join('\n'),duties:(j.day||[]).slice(0,8).join('\n')};
+  // the job's own photos on the website come with it (the first shows first); the vault can still change them
+  const v=eov(),S=ejSite();v.pick=(j.pics||[]).slice(0,2).map((u,i)=>({id:'site'+i+j.id,u,t:S+u,alt:j.title}));
   e.sel=null;haptic('success');refreshMain();$('#main').scrollTop=0;
   setTimeout(()=>{const fm=$('#eof');if(fm){eoLive();eoVaultSoon();const s=fm.salMin;s&&s.focus({preventScroll:true})}},80)},
- poback(){PO.done=null;PO.more=false;const e=eo();e.f={life:'24',ben:[]};e.sel=null;refreshMain()},
+ poback(){PO.done=null;PO.more=false;const e=eo();e.f={life:'24',ben:[]};e.sel=null;eov().pick=[];refreshMain()},
  pomore(){eoRead();PO.more=!PO.more;refreshMain()}});
 document.addEventListener('input',e=>{if(e.target.id!='poq')return;PO.q=e.target.value;const l=$('.pol');if(l){const w=document.createElement('div');w.innerHTML=poList();l.replaceWith(w.firstElementChild)}},true);
 
@@ -1982,7 +1984,7 @@ function eoRead(){const f=$('#eof');if(!f)return eo().f;const fd=new FormData(f)
 function eoBuild(f){const cat=f.cat||'gen',title=String(f.title||'').trim(),tpl=EJ_TPL[f.tpl]?f.tpl:ejPick(title,cat);
  const n=v=>{const x=Number(String(v||'').replace(/[^0-9.]/g,''));return x>0?x:0},lines=s=>String(s||'').split('\n').map(x=>x.trim()).filter(Boolean).slice(0,8);
  const country=f.country&&UG_CTB[f.country]?f.country:'RW';
- return{title,tpl,country,meta:{cat,country,cur:f.cur||ugCurF(f.country),type:f.type||'',salMin:n(f.salMin),salMax:n(f.salMax),per:f.per||'month',neg:!!f.neg,loc:String(f.loc||'').trim(),openings:Math.max(1,Math.min(999,n(f.open)||1)),exp:String(f.exp||'').trim(),edu:String(f.edu||'').trim(),req:lines(f.req),ben:(f.ben||[]).slice(0,8),desc:String(f.desc||'').trim().slice(0,400),photos:eoPicks().map(p=>p.u),credit:eoPicks().map(p=>p.by)}}}
+ return{title,tpl,country,meta:{cat,country,cur:f.cur||ugCurF(f.country),type:f.type||'',salMin:n(f.salMin),salMax:n(f.salMax),per:f.per||'month',neg:!!f.neg,loc:String(f.loc||'').trim(),openings:Math.max(1,Math.min(999,n(f.open)||1)),exp:String(f.exp||'').trim(),edu:String(f.edu||'').trim(),req:lines(f.req),duties:lines(f.duties),ben:(f.ben||[]).slice(0,8),desc:String(f.desc||'').trim().slice(0,400),photos:eoPicks().map(p=>p.u),credit:eoPicks().map(p=>p.by)}}}
 function eoPrev(){const f=eo().f,sel=eo().sel!=null?eo().list.find(x=>x.id==eo().sel):null;
  if(sel)return ejPhotoCard(sel.post);
  if(!String(f.title||'').trim())return`<div class=eoghost><span>⚡</span><b>Your card appears here</b><small>Type a job title — the Hub picks the template that fits.</small></div>`;
@@ -2001,6 +2003,7 @@ function eoForm(){const f=eo().f;return`<form class=ugf id=eof autocomplete=off>
  <label class=eocap>Applicant limit${f.vac?' <small>(required for a vacancy)</small>':' <small>(optional)</small>'}<input name=cap inputmode=numeric maxlength=3 placeholder="${f.vac?'For example 5':'No limit'}" value="${esc(f.cap||'')}"><small>When this many people have applied, the job stops taking applications. It stays on the website blurred and marked Full until it ends.</small></label>
  <div class="ug2 eox"><label>Experience<input name=exp maxlength=60 placeholder="1 year or more" value="${esc(f.exp||'')}"></label><label>Education<input name=edu maxlength=60 placeholder="Secondary school" value="${esc(f.edu||'')}"></label></div>
  <label class=eox>Requirements <small>(one per line)</small><textarea name=req rows=3 maxlength=500 placeholder="Speaks Kinyarwanda and English&#10;Can start tomorrow">${esc(f.req||'')}</textarea></label>
+ <label class=eox>Duties — what the person will do <small>(one per line)</small><textarea name=duties rows=3 maxlength=600 placeholder="Welcome guests and take orders&#10;Keep the tables clean">${esc(f.duties||'')}</textarea></label>
  <div class="eoben eox"><span>They also get</span>${EO_BEN.map(b=>`<label class=eochip><input type=checkbox name=ben value="${b}" ${(f.ben||[]).includes(b)?'checked':''}><i>${b}</i></label>`).join('')}</div>
  <label class=eox>Description<textarea name=desc rows=3 maxlength=400 placeholder="What the person will do, hours, what to bring…">${esc(f.desc||'')}</textarea></label>
  ${ugRulesHTML(f)}

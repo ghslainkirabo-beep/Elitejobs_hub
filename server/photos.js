@@ -170,16 +170,17 @@ module.exports = function photos({ DATA_DIR, urgent, appendActivity }) {
     'field:energy-mining': ['african engineer solar'], 'field:health-care': ['african nurse'], 'field:it-technology': ['african programmer laptop'], 'field:manufacturing': ['african factory worker'],
     'field:ngo-public': ['african community work'], 'field:other': ['african people working'], 'field:property': ['african real estate'], 'field:security': ['african security guard'], 'field:sports-fitness': ['african fitness trainer'],
     'field:tourism-beauty-media': ['african hair salon'], 'field:driving-logistics': ['african driver'], 'field:sales-marketing': ['african sales shop'], 'field:finance': ['african accountant'],
-    'field:hospitality': ['african waiter restaurant'], 'field:office-admin': ['african office receptionist']
+    'field:hospitality': ['african waiter restaurant'], 'field:office-admin': ['african office receptionist'], 'field:corporate': ['african office worker', 'african business team'], 'field:operations': ['african warehouse worker'], 'job:data': ['data entry typing', 'african office computer'], 'job:counterlady': ['african shop counter'], 'job:supervisor': ['supervisor warehouse', 'african manager team']
   };
   const push = d => urgent.remote('/api/hub/fieldpics', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ map: d.map }) });
-  function fillDefaults(p) {
+  function fillDefaults(p, opt) {
+    opt = opt || {};
     signed(p); if (!boss(p)) throw err('Only IT or Admin can refresh the default photos.', 403);
     if (!key()) throw err('Add the Pixabay key first.', 409);
     if (filling) throw err('Default photos are already being filled.', 409);
-    const E = Object.entries(DEFAULTS); fillState = { busy: true, done: 0, total: E.length, last: fillState.last, error: '' };
+    const cur0 = defs().map, E = Object.entries(DEFAULTS).filter(([k]) => !opt.missing || !(cur0[k] && cur0[k].length)); fillState = { busy: true, done: 0, total: E.length, last: fillState.last, error: '' };
     filling = (async () => {
-      const d0 = defs(), map = {}, usedIds = new Set(); let n = 0;
+      const d0 = defs(), map = opt.missing ? { ...d0.map } : {}, usedIds = new Set(); let n = 0;
       for (const [k, qs] of E) {
         const got = [...(d0.pin[k] || [])].slice(0, 8); // the photos IT chose stay first
         for (const q of qs) {
@@ -223,7 +224,7 @@ module.exports = function photos({ DATA_DIR, urgent, appendActivity }) {
     return { ok: true, urls: d.map[k] };
   }
   // when the photo rules change, the Hub refreshes the default photos once by itself, so nobody has to press the button
-  const RULES = 4;
+  const RULES = 5;
   // photos checked by eye on 26 Nov 2026 and found wrong (ceremonial palace guards, a posing model, a piano, a calculator alone):
   // taken off the website and never chosen again
   const WRONG = ['/api/media/px42476t3t0w1k6l18046a', '/api/media/px2j1m1l4w6x034e5y1918', '/api/media/px413k422e2q373l695r5g', '/api/media/px596w21604m6r4b1c1h59',
@@ -233,6 +234,7 @@ module.exports = function photos({ DATA_DIR, urgent, appendActivity }) {
     const U = rj(USED, {}), bad = new Set(WRONG);
     for (const id of Object.keys(U)) if (bad.has(U[id]) && !d.ban.includes(id)) d.ban.push(id);
     const was = d.rules; d.rules = RULES;
+    if (was === 4) { wj(DEF, d); fillDefaults({ name: 'the Hub (automatic, photos for jobs that had none)', role: 'it' }, { missing: true }); return true; }
     if (was === 3) { // only take the wrong ones off
       for (const k of Object.keys(d.map)) d.map[k] = d.map[k].filter(u => !bad.has(u));
       wj(DEF, d); push(d).then(() => appendActivity({ t: Date.now(), who: 'the Hub (automatic)', what: `took ${WRONG.length} wrong default photos off the website` })).catch(() => {});
