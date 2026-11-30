@@ -1,8 +1,8 @@
-version: 1.8.39
+version: 1.8.40
 files:
-  - url: Elitejobs-Hub-Setup-1.8.39.exe
-    sha512: Ky7qhDiyGmXf1CzaXHRDOlDcQYcOGG6o+wGdTGAr8A7rB5XdXwLFzf3TjLApCWo0CEdzQHoSoM5Hzh0cIA6Hlw==
-    size: 81410468
-path: Elitejobs-Hub-Setup-1.8.39.exe
-sha512: Ky7qhDiyGmXf1CzaXHRDOlDcQYcOGG6o+wGdTGAr8A7rB5XdXwLFzf3TjLApCWo0CEdzQHoSoM5Hzh0cIA6Hlw==
-releaseDate: '2026-11-30T12:36:13.281Z'
+  - url: Elitejobs-Hub-Setup-1.8.40.exe
+    sha512: juvbEwFx+KmQg5XxXZyhv1/BszcPTziLyih6ieTazrp+v6Iq5/XLz44ZVwXPiTleWktvIb49AAv/WM8kii84vQ==
+    size: 81411057
+path: Elitejobs-Hub-Setup-1.8.40.exe
+sha512: juvbEwFx+KmQg5XxXZyhv1/BszcPTziLyih6ieTazrp+v6Iq5/XLz44ZVwXPiTleWktvIb49AAv/WM8kii84vQ==
+releaseDate: '2026-11-30T13:11:33.163Z'
