@@ -296,10 +296,20 @@ module.exports = function makeUrgent({ DATA_DIR, loadState, broadcast, appendAct
     const list = rj(APPS, []), a = list.find(x => x.id === id); if (!a) throw err('Not found.', 404);
     a.status = 'new'; a.reopenedBy = p.name; a.archivedAt = 0; wj(APPS, list); broadcast({ type: 'urgent', kind: 'apps' }); return { ok: true };
   }
+  // Admin's decision (Nov 2026): the whole job journey runs in the Vacancy life cycle. The Urgent hiring room stays (nothing deleted),
+  // but it is locked and blurred; the life cycle still opens its Post and Call steps here. Admin or IT can reopen it — and it is logged.
+  const ROOM = F('urgent-room.json');
+  const room = () => Object.assign({ closed: true }, rj(ROOM, {}));
+  function setRoom(p, closed, viaIT) {
+    if (!viaIT) need(p, 'admin');
+    const r = { closed: !!closed, by: (p && p.name) || 'IT', t: Date.now() }; wj(ROOM, r);
+    appendActivity({ t: r.t, by: r.by, uid: (p && p.id) || '', role: (p && p.role) || 'it', text: closed ? 'locked the Urgent hiring room — everything now runs in the Vacancy life cycle' : 'opened the Urgent hiring room again' });
+    broadcast({ type: 'urgent', kind: 'room' }); return r;
+  }
   function me(p) {
     const r = rights(p), list = r.review ? rj(APPS, []) : [];
     const cut = cutoff(); const fresh = list.filter(a => a.status === 'new' && isLive(a, cut));
-    return { ...r, newCount: fresh.filter(a => !isAbroad(a)).length, newAbroad: fresh.filter(isAbroad).length, asksNew: r.review ? rj(ASKS, []).filter(a => a.status !== 'done').length : 0, connection: (r.admin || r.post || r.review) ? cfgView() : null, outcomes: OUTCOMES };
+    return { ...r, newCount: fresh.filter(a => !isAbroad(a)).length, newAbroad: fresh.filter(isAbroad).length, asksNew: r.review ? rj(ASKS, []).filter(a => a.status !== 'done').length : 0, connection: (r.admin || r.post || r.review) ? cfgView() : null, outcomes: OUTCOMES, room: room() };
   }
   function report(p) {
     need(p, 'admin');
@@ -328,6 +338,6 @@ module.exports = function makeUrgent({ DATA_DIR, loadState, broadcast, appendAct
     wj(ASKS, list.filter(x => x.id !== id)); appendActivity({ t: Date.now(), by: p.name, uid: p.id, role: p.role, text: `deleted the Abroad enquiry of ${a.name} (${a.country})` });
     broadcast({ type: 'abroad', kind: 'asks' }); return { ok: true };
   }
-  return { siteOf: () => cfg().site || '', setPowerHook, asks, askSet, askDel, rights, me, grantsView, setGrant, cfgView, setCfg, sync, posts, publish, removePost, editPost, doc, apps, photo, outcome, reopen, finish, report, need, remote,
+  return { room, setRoom, siteOf: () => cfg().site || '', setPowerHook, asks, askSet, askDel, rights, me, grantsView, setGrant, cfgView, setCfg, sync, posts, publish, removePost, editPost, doc, apps, photo, outcome, reopen, finish, report, need, remote,
     allApps: () => rj(APPS, []), filePath: n => path.join(PH, path.basename(String(n))) };
 };

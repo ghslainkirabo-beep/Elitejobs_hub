@@ -890,7 +890,7 @@ function note(rs,text){const t=Date.now();lastNotifT=t;S.log.unshift({t,by:ui.me
 const id=p=>{++S.n;return p+'-'+Date.now().toString(36).slice(-3).toUpperCase()+Math.random().toString(36).slice(2,4).toUpperCase()};
 const Q={tickets:a=>S.tickets.filter(t=>a=='open'?t.st!='resolved':a=='crit'?t.pri=='Critical'&&t.st!='resolved':a=='done'?t.st=='resolved':1),calls:a=>S.calls.filter(c=>a=='all'||c.st==(a=='queue'?'queued':a)),visitors:a=>S.visitors.filter(v=>a=='all'||v.st=={exp:'expected',in:'in'}[a]),cands:a=>S.cands.filter(c=>a=='all'||(a=='walkin'?c.src=='walk-in':c.st==a)),ints:a=>S.ints.filter(i=>a=='all'||i.st==a),leaves:a=>S.leaves.filter(l=>a=='all'||l.st==a)};
 const unread=r=>S.notifs.filter(n=>(n.r==r||n.r=='all')&&!n.read).length;
-const cnt=e=>e.b=='tasks'?(typeof vfActionable=='function'?vfActionable():0):e.b=='vacs'&&e.g=='notices'?(VF.list.notices&&VF.list.notices.length||0):Q[e.b]&&['open','crit','queue','pending','exp','scheduled'].includes(e.g)?Q[e.b](e.g).length:e.b=='msgs'?S.msgs.filter(m=>!m.done).length:e.b=='inbox'?unread(ui.r):e.b=='urgent'?((ui.ug&&ui.ug.me&&ui.ug.me.newCount)||0):e.b=='abroad'?((ui.ug&&ui.ug.me&&ui.ug.me.newAbroad)||0):e.b=='abroadinq'?((ui.ug&&ui.ug.me&&ui.ug.me.asksNew)||0):e.b=='reminders'?(RMD.count||0):e.b=='inq'?((ui.iq&&ui.iq.me&&ui.iq.me.rooms[e.g]&&ui.iq.me.rooms[e.g].allowed&&ui.iq.me.rooms[e.g].count)||0):0;
+const cnt=e=>e.b=='tasks'?(typeof vfActionable=='function'?vfActionable():0):e.b=='vacs'&&e.g=='notices'?(VF.list.notices&&VF.list.notices.length||0):Q[e.b]&&['open','crit','queue','pending','exp','scheduled'].includes(e.g)?Q[e.b](e.g).length:e.b=='msgs'?S.msgs.filter(m=>!m.done).length:e.b=='inbox'?unread(ui.r):e.b=='urgent'?((ui.ug&&ui.ug.me&&!(ui.ug.me.room&&ui.ug.me.room.closed)&&ui.ug.me.newCount)||0):e.b=='abroad'?((ui.ug&&ui.ug.me&&ui.ug.me.newAbroad)||0):e.b=='abroadinq'?((ui.ug&&ui.ug.me&&ui.ug.me.asksNew)||0):e.b=='reminders'?(RMD.count||0):e.b=='inq'?((ui.iq&&ui.iq.me&&ui.iq.me.rooms[e.g]&&ui.iq.me.rooms[e.g].allowed&&ui.iq.me.rooms[e.g].count)||0):0;
 const rb=r=>({it:Q.tickets('open').length,hr:Q.leaves('pending').length,cc:Q.calls('queue').length,rec:Q.calls('queue').length,front:Q.visitors('exp').length,int:Q.ints('scheduled').length,ops:Q.tickets('crit').length,admin:unread('admin')})[r];
 const flat=r=>R[r].nav.flatMap(s=>s[1]);
 const bdg=t=>`<span class="bd ${String(t).toLowerCase().replace(/\W/g,'')}">${t}</span>`,btn=(l,a,p)=>`<button class="b ${p||''}" data-a="${a.replace(/"/g,'&quot;')}">${l}</button>`;
@@ -1754,6 +1754,13 @@ const UG_H=()=>ugIsAb()?'Urgent hiring abroad':'Urgent hiring';
 V.urgent=function(){const g=ui.ug,m=g.me;
  if(g.err)return`<h1>`+UG_H()+`</h1><div class="card bad">${esc(g.err)}</div>`;
  if(!m)return'<h1>'+UG_H()+'</h1><div class=empty>Loading…</div>';
+ const shut=!ugIsAb()&&m.room&&m.room.closed;
+ if(shut&&!g.vf)return ugShut(m);
+ if(shut&&g.vf&&m.signedIn){setTimeout(()=>{ugHydrate($('#main'));ugShowStart();ejLiquidInit();ugMidnight()},0);
+  const back=`<button class="b" data-a="ugtasks">← My tasks</button>`;
+  if(g.vf=='post'&&m.post)return`<h1>Vacancy life cycle · Post</h1><p class=sub>Your step: publish this vacancy on elitejobsrwanda.com. Add photos, check it, then publish. ${back}</p><div class=ugstack><section class="ugs wide ugpub">${eoRoot()}${ugShowHTML()}</section></div>`;
+  if(g.vf=='call'&&m.review)return`<h1>Vacancy life cycle · Call</h1><p class=sub>Your step: call the people who applied to this vacancy and save what happened. ${back}</p><div class=ugstack>${ugRevCard(m)}</div>`;
+ }
  if(!m.signedIn)return`<h1>`+UG_H()+`</h1><div class="uggate"><div class=ugmark>⚡</div><h2>This device isn’t approved yet</h2><p>Urgent hiring only opens on a device Admin has approved for you, so nobody can use another person’s account. Admin approves new devices in <b>Urgent hiring → Access</b>.</p></div>`;
  if(!m.post&&!m.review)return`<h1>`+UG_H()+`</h1><div class=ugroom>${ugLockedSec('Publish an urgent job','Not given to you',UG_GHOST_FORM)}${ugLockedSec('New applications','Not given to you',UG_GHOST_ROWS)}${ugLockedSec('Called','Not given to you',UG_GHOST_ROWS)}<div class="uggate over"><div class=ugmark>⚡</div><h2>Urgent hiring is closed for you</h2><p>Admin chooses who can publish urgent jobs to elitejobsrwanda.com and who can call the people who apply. When Admin gives you access, this room opens by itself.</p></div></div>`;
  setTimeout(()=>{ugHydrate($('#main'));ugShowStart();ejLiquidInit();ugMidnight()},0);
@@ -1763,8 +1770,18 @@ V.urgent=function(){const g=ui.ug,m=g.me;
  const wide=g.mode=='endover',s1=m.post?`<section class="ugs wide ugpub"><h3>${ugIsAb()?'Publish a job abroad':'Publish an urgent job'}</h3>${ugSeg()}${wide?eoRoot():ugForm()}${ugShowHTML()}${ugPosts()}</section>`:ugLockedSec('Publish an urgent job','Publishing isn’t given to you',UG_GHOST_FORM).replace('class="ugs locked"','class="ugs wide locked"');
  const s2=ugRevCard(m);
  const ab=ugIsAb();
- return`<h1>${UG_H()}</h1><p class=sub>You can: ${can.join(' and ')}. ${ab?'Jobs in countries outside Rwanda. They show only on the website’s Abroad page, and their applicants are kept here, apart from Rwanda.':'Jobs in Rwanda. Everything here goes to and comes from elitejobsrwanda.com.'}</p>${conn}<div class=ugstack>${s1}${s2}</div>${ab?'<p class=sub>Who can publish and review is set in <b>Urgent hiring → Access</b> — the same people work on both chapters.</p>':(m.admin||itKey()?ugConn():'')+(m.admin?ugAdmin():'')}`};
+ return`<h1>${UG_H()}</h1><p class=sub>You can: ${can.join(' and ')}. ${ab?'Jobs in countries outside Rwanda. They show only on the website’s Abroad page, and their applicants are kept here, apart from Rwanda.':'Jobs in Rwanda. Everything here goes to and comes from elitejobsrwanda.com.'}</p>${conn}<div class=ugstack>${s1}${s2}</div>${ab?'<p class=sub>Who can publish and review is set in <b>Urgent hiring → Access</b> — the same people work on both chapters.</p>':((m.admin||itKey())&&m.room&&!m.room.closed?'<p class=sub>Admin and IT: <button class="b" data-a="ugroom|1">Lock this room — run everything in the Vacancy life cycle</button></p>':'')+(m.admin||itKey()?ugConn():'')+(m.admin?ugAdmin():'')}`};
 V.abroad=V.urgent;
+// Admin's decision: the whole journey runs in the Vacancy life cycle. This room is kept (nothing deleted) but locked and blurred.
+function ugShut(m){const adm=m.admin||itKey();
+ return`<h1>Urgent hiring</h1><div class=ugroom>${ugLockedSec('Publish an urgent job','Moved to the Vacancy life cycle',UG_GHOST_FORM)}${ugLockedSec('New applications','Moved to the Vacancy life cycle',UG_GHOST_ROWS)}${ugLockedSec('Called','Moved to the Vacancy life cycle',UG_GHOST_ROWS)}<div class="uggate over"><div class=ugmark>🔒</div><h2>Urgent hiring now runs in the Vacancy life cycle</h2><p>Posting, calling and everything after happen there, step by step. When it’s your turn, you’ll find it in <b>My tasks</b> with an <b>Approve</b> button to continue.</p><p style="margin-top:14px"><button class="vfgo" data-a="ugtasks">Open My tasks</button></p>${adm?`<p class=sub style="margin-top:12px">Admin and IT: <button class="b" data-a="ugroom|0">Open the room again</button></p>`:''}</div></div>${adm&&m.signedIn?ugConn()+(m.admin?ugAdmin():''):''}`}
+Object.assign(A,{
+ ugtasks(){vfGo('tasks')},
+ ugroom(c){const closed=c=='1';if(!closed&&!sure('ugroom','Open the Urgent hiring room again for everyone who has access?'))return;
+  api('/api/urgent/room',{closed}).then(()=>{haptic('success');toast(closed?'✔ Locked — everything runs in the Vacancy life cycle':'✔ The Urgent hiring room is open again');LOADERS.urgent()}).catch(e=>toast('✖ '+e.message))}});
+// a life-cycle step is shown only when the life cycle opened it; opening the room from the menu shows the lock
+{const _view=A.view;A.view=function(i){if(ui.ug){if(ui.ug.vfHold)ui.ug.vfHold=false;else ui.ug.vf=null}return _view.apply(this,arguments)}}
+
 // ---------- Review card: New applicants → Called → Daily review → Job data (by position, A–Z, searchable) ----------
 const ugPosName=a=>String((a.data&&a.data.position)||a.title||'Urgent job').trim();
 const ugPosKey=a=>ugPosName(a).toLowerCase().replace(/\s+/g,' ');
@@ -2373,9 +2390,9 @@ Object.assign(A,{
  // poster: claim, then Endover opens with the vacancy filled in
  vfpost(id){const v=vfMine().find(x=>x.id==id);if(!v)return;api('/api/vf/claim',{id}).then(()=>{const e=eo();
    e.f={title:v.title,loc:v.loc,open:String(v.need),salMin:v.salMin?String(v.salMin):'',salMax:v.salMax?String(v.salMax):'',desc:v.desc,req:v.reqs,life:'24',ben:[],cat:'gen',vac:v.id,vacT:v.title,vacBy:v.starter.name,_r:1,r_cv:v.rules.cv?'on':'',r_dip:v.rules.dip?'on':'',r_g:v.rules.gender};
-   ui.ug=ui.ug||{};ui.ug.mode='endover';vfGo('urgent');haptic('success');toast('The vacancy is filled in — add photos, then publish');vfLoad()}).catch(er=>{haptic('error');toast('✖ '+er.message)})},
+   ui.ug=ui.ug||{};ui.ug.mode='endover';ui.ug.vf='post';ui.ug.vfHold=true;vfGo('urgent');haptic('success');toast('The vacancy is filled in — add photos, then publish');vfLoad()}).catch(er=>{haptic('error');toast('✖ '+er.message)})},
  // call center: straight to this vacancy's applicants
- vfcall(id){const v=vfMine().find(x=>x.id==id);if(!v)return;ui.ug=ui.ug||{};ui.ug.rt='new';ui.ug.vVac=id;ui.ug.vNew=null;vfGo('urgent');haptic('soft');setTimeout(()=>{const l=$('#ugrevlist');l&&l.scrollIntoView({behavior:'smooth',block:'start'})},450)},
+ vfcall(id){const v=vfMine().find(x=>x.id==id);if(!v)return;ui.ug=ui.ug||{};ui.ug.rt='new';ui.ug.vVac=id;ui.ug.vNew=null;ui.ug.vf='call';ui.ug.vfHold=true;vfGo('urgent');haptic('soft');setTimeout(()=>{const l=$('#ugrevlist');l&&l.scrollIntoView({behavior:'smooth',block:'start'})},450)},
  vfcallok(id){const v=vfMine().find(x=>x.id==id);if(!v)return;if(!sure('callok'+id,`Push “${v.title}” to HR? The job comes down from the website and the list goes to HR`))return;
   api('/api/vf/call',{id}).then(()=>{haptic('success');toast('✔ Pushed — the list is with HR now');ui.ug.vVac=null;vfLoad();LOADERS.urgent()}).catch(e=>{haptic('error');toast('✖ '+e.message)})},
  vfslsend(vac){api('/api/vf/shortlist',{id:vac,apps:VF.slSel||[]}).then(r=>{VF.slOut={...r,vac};VF.slSel=[];haptic('success');toast('✔ Private link made — send it to the employer');refreshMain()}).catch(e=>{haptic('error');toast('✖ '+e.message)})},

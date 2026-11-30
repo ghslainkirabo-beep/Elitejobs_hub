@@ -667,6 +667,7 @@ const server = http.createServer((req, res) => {
     const run = fn => Promise.resolve().then(fn).then(r => json(res, 200, r)).catch(e => json(res, e.code >= 400 && e.code < 600 ? e.code : 400, { error: e.message || String(e) }));
     if (p === '/api/urgent/cfg' && !post) return run(() => { if (!hasIT(req)) urgent.need(me, 'admin'); return urgent.cfgView(); });
     if (p === '/api/urgent/me') return run(() => Object.assign(urgent.me(me), { signedIn: !!me }));
+    if (p === '/api/urgent/room' && post) return readBody(req, 1e3, buf => run(() => urgent.setRoom(me, !!JSON.parse(buf.toString() || '{}').closed, hasIT(req))));
     if (p === '/api/devices' && !post) return run(() => deviceList(me, hasIT(req)));
     if (p === '/api/devices' && post) return readBody(req, 1e4, buf => run(() => { const b = JSON.parse(buf.toString() || '{}'); return approveDevice(me, b.id, !!b.ok, hasIT(req)); }));
     if (p === '/api/urgent/grants' && !post) return run(() => urgent.grantsView(me));
