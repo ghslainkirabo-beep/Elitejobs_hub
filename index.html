@@ -846,6 +846,7 @@ function connectHub(){
     if(m.type=='members'&&typeof mbPing=='function')mbPing();
     if(m.type=='cvpays'&&typeof cvpLoad=='function'){const e=flat(ui.r)[ui.v];if(e&&e.b=='cvpays'){cvpLoad();if(m.kind=='grants')cvpGrants()}}
     if(m.type=='inq'){if(m.kind=='done'&&ui.iq)iqGone(m.id);else{const e=flat(ui.r)[ui.v];if(e&&(e.b=='inq'||e.b=='inqadmin')&&!ui.iq.sel)LOADERS[e.b]();iqMe()}}
+    if(m.type=='courses'){const e=flat(ui.r)[ui.v];if(m.n)toast('🎓 '+m.n+' new course registration'+(m.n>1?'s':''));if(e&&(e.b=='courses'||e.b=='courseregs'))LOADERS[e.b]()}
     if(m.type=='webjobs'){const e=flat(ui.r)[ui.v];if(e&&e.b=='webjobs')LOADERS.webjobs()}
     if(m.type=='presence'){ONLINE=new Set(m.online||[]);render(true)}
     if(m.type=='att'&&ui.at&&ui.at.d&&m.day==ui.at.day){ui.at.d.records=m.records;const e=flat(ui.r)[ui.v];if(e&&e.b=='attendance'&&$('#gate').hidden)refreshMain()}
@@ -1775,6 +1776,60 @@ V.urgent=function(){const g=ui.ug,m=g.me;
  const ab=ugIsAb();
  return`<h1>${UG_H()}</h1><p class=sub>You can: ${can.join(' and ')}. ${ab?'Jobs in countries outside Rwanda. They show only on the website’s Abroad page, and their applicants are kept here, apart from Rwanda.':'Jobs in Rwanda. Everything here goes to and comes from elitejobsrwanda.com.'}</p>${conn}<div class=ugstack>${s1}${s2}</div>${ab?'<p class=sub>Who can publish and review is set in <b>Urgent hiring → Access</b> — the same people work on both chapters.</p>':((m.admin||itKey())&&m.room&&!m.room.closed?'<p class=sub>Admin and IT: <button class="b" data-a="ugroom|1">Lock this room — run everything in the Vacancy life cycle</button></p>':'')+(m.admin||itKey()?ugConn():'')+(m.admin?ugAdmin():'')}`};
 V.abroad=V.urgent;
+// ---------- Training & courses: Admin, IT and the Training coach keep the course list (it shows on elitejobsrwanda.com/training);
+// registrations from the website arrive every minute; the front desk, reception, call center and the coach call people and mark the result.
+const CO={d:null,err:'',edit:null,regs:null,tab:'new',c:'',q:''};
+const CO_F={hospitality:'Hospitality',cleaning:'Cleaning',security:'Security',driving:'Driving',computer:'Computer skills',office:'Office & admin',sales:'Sales & customer care',health:'Health & care',construction:'Construction',beauty:'Beauty & hair',languages:'Languages','life-skills':'Work skills',other:'Other'};
+const CO_ST={open:'Open for registration',soon:'Opening soon',full:'Full',closed:'Closed (off the website)'};
+const CO_R=[['new','New'],['called','Called — confirmed'],['noanswer','No answer — try again'],['enrolled','Enrolled'],['no','Not joining']];
+LOADERS.courses=function(){api('/api/courses').then(d=>{CO.d=d;CO.err='';refreshMain()}).catch(e=>{CO.err=e.message;refreshMain()})};
+LOADERS.courseregs=function(){api('/api/courses/regs').then(d=>{CO.regs=d;CO.err='';refreshMain()}).catch(e=>{CO.err=e.message;refreshMain()})};
+function coDate(d){if(!d)return'';const x=new Date(d+'T00:00:00');return x.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})}
+function coForm(c){c=c||{status:'open',field:'hospitality',learn:[],sessions:[]};const o=(L,v)=>Object.entries(L).map(([k,l])=>`<option value="${k}" ${k==v?'selected':''}>${esc(l)}</option>`).join('');
+ return`<form id=cof class="card cof"><h3 style="margin-top:0">${c.id?'Change “'+esc(c.title)+'”':'Add a course'}</h3>
+ <label>Course name<input name=title maxlength=80 required value="${esc(c.title||'')}" placeholder="Waiter and waitress basics"></label>
+ <div class=co2><label>Field<select name=field>${o(CO_F,c.field)}</select></label><label>Status<select name=status>${o(CO_ST,c.status)}</select></label></div>
+ <label>Short description <small>(shows on the course card)</small><textarea name=summary rows=2 maxlength=300 placeholder="What the course is and why it helps people get hired">${esc(c.summary||'')}</textarea></label>
+ <label>What they will learn <small>(one per line, up to 8)</small><textarea name=learn rows=4 maxlength=900 placeholder="Greeting guests&#10;Taking orders">${esc((c.learn||[]).join('\n'))}</textarea></label>
+ <label>Who it is for<input name=who maxlength=160 value="${esc(c.who||'')}" placeholder="Anyone starting in restaurants and hotels"></label>
+ <div class=co3><label>Starts<input name=starts type=date value="${esc(c.starts||'')}"></label><label>How long<input name=duration maxlength=40 value="${esc(c.duration||'')}" placeholder="2 weeks"></label><label>Places<input name=seats type=number min=0 max=500 value="${c.seats||''}" placeholder="20"></label></div>
+ <div class=co2><label>Days and hours<input name=schedule maxlength=80 value="${esc(c.schedule||'')}" placeholder="Mon–Fri, 9:00–12:00"></label><label>Where<input name=place maxlength=60 value="${esc(c.place||'')}" placeholder="Elite Jobs office, Kigali"></label></div>
+ <label>Times people can choose <small>(one per line, optional)</small><textarea name=sessions rows=2 maxlength=200 placeholder="Morning&#10;Afternoon">${esc((c.sessions||[]).join('\n'))}</textarea></label>
+ <div class=co2><label>Fee <small>(optional)</small><input name=fee maxlength=40 value="${esc(c.fee||'')}" placeholder="e.g. 15,000 RWF"></label><label>Certificate <small>(optional)</small><input name=cert maxlength=80 value="${esc(c.cert||'')}" placeholder="Elite Jobs certificate"></label></div>
+ <label class=cochk><input type=checkbox name=showFee ${c.showFee?'checked':''}> Show the fee on the website <small>(off: the fee stays in the Hub only)</small></label>
+ <p class=sub style="margin:4px 0 0">Places = 0 means no limit. A course is full by itself when its places are taken (people marked “Not joining” free their place).</p>
+ <div class=row style="gap:8px;margin-top:12px"><button class="b p">${c.id?'Save changes':'Add the course'}</button><button type=button class=b data-a=coedit|>Cancel</button></div></form>`}
+V.courses=function(){const d=CO.d;if(CO.err&&!d)return`<h1>Courses</h1><p class=bad>${esc(CO.err)}</p>`;if(!d)return'<h1>Courses</h1><div class=empty>Loading…</div>';
+ const L=d.courses,open=L.filter(c=>c.status=='open'),ed=CO.edit;
+ return`<h1>Courses</h1><p class=sub>The courses on <b>elitejobsrwanda.com/training</b>. People register there from their account; their registrations arrive in <b>Course registrations</b> every minute.${d.website?` <span class=bad>Website not reached: ${esc(d.website)}</span>`:''}</p>
+ <div class=crmtiles><div><small>Open</small><b>${open.length}</b><em>taking registrations</em></div><div><small>Registered</small><b>${L.reduce((n,c)=>n+c.taken,0)}</b><em>across all courses</em></div><div><small>All courses</small><b>${L.length}</b><em>closed ones kept</em></div></div>
+ ${d.canEdit&&ed===null?`<p><button class="b p" data-a="coedit|new">＋ Add a course</button></p>`:''}${d.canEdit&&ed!==null?coForm(ed==='new'?null:L.find(c=>c.id==ed)):''}
+ <div class=aql>${L.length?L.slice().sort((a,b)=>(a.status=='closed')-(b.status=='closed')||String(a.starts).localeCompare(String(b.starts))).map(c=>`<div class=aqr style="grid-template-columns:1fr auto"><div><b>${esc(c.title)}</b> <small class=sub>· ${esc(CO_F[c.field]||c.field)}</small><br><small>${esc(CO_ST[c.status]||c.status)}${c.starts?' · starts '+coDate(c.starts):''}${c.duration?' · '+esc(c.duration):''}${c.place?' · '+esc(c.place):''} · <b>${c.taken}</b> registered${c.seats?' of '+c.seats+' places':''}</small></div>
+  <div class=row style="gap:6px">${c.status!='closed'?`<a class=b href="https://elitejobsrwanda.com/training/?c=${encodeURIComponent(c.id)}" target=_blank rel=noopener>View</a>`:''}${d.canEdit?`<button class=b data-a="coedit|${esc(c.id)}">Edit</button>${c.status!='closed'?`<button class=b data-a="coclose|${esc(c.id)}">Close</button>`:''}`:''}</div></div>`).join(''):`<div class=empty>No course yet.${d.canEdit?' Add the first one: it appears on the website’s Training page within a minute.':' Admin, IT or the Training coach adds them.'} Until then the page says new courses are being prepared, and takes “tell me when a course opens”.</div>`}</div>`};
+V.courseregs=function(){const d=CO.regs;if(CO.err&&!d)return`<h1>Course registrations</h1><p class=bad>${esc(CO.err)}</p>`;if(!d)return'<h1>Course registrations</h1><div class=empty>Loading…</div>';
+ const L=d.regs,nw=L.filter(r=>r.status=='new'||r.status=='noanswer'),en=L.filter(r=>r.status=='enrolled'),q=CO.q.trim().toLowerCase();
+ const pick=(CO.tab=='new'?nw:CO.tab=='enrolled'?en:L).filter(r=>(!CO.c||r.course==CO.c)&&(!q||[r.name,r.phone,r.title,r.note].join(' ').toLowerCase().includes(q)));
+ const cs=[...new Map(L.map(r=>[r.course,r.title])).entries()];
+ return`<h1>Course registrations</h1><p class=sub>People who registered on the website’s Training page, from their own account. Call them, then mark what happened. Collected from elitejobsrwanda.com every minute.</p>
+ <div class=crmtiles><div><small>To call</small><b>${nw.length}</b><em>new or no answer yet</em></div><div><small>Enrolled</small><b>${en.length}</b><em>confirmed places</em></div><div><small>All</small><b>${L.length}</b><em>kept as data</em></div></div>
+ <div class=aqbar><div class=cvptabs>${[['new','To call · '+nw.length],['enrolled','Enrolled · '+en.length],['all','All · '+L.length]].map(([k,l])=>`<button class="${CO.tab==k?'on':''}" data-a="cotab|${k}">${l}</button>`).join('')}</div>
+ <select id=coc aria-label="Course"><option value="">Every course</option>${cs.map(([k,t])=>`<option value="${esc(k)}" ${CO.c==k?'selected':''}>${esc(k=='_notify'?'Tell me when a course opens':t)}</option>`).join('')}</select><input id=coq type=search placeholder="Find a name, phone or course…" value="${esc(CO.q)}" aria-label="Find"></div>
+ <div class=aql>${pick.length?pick.map(r=>`<div class=aqr><div class=cobadge>${esc((r.name||'?').charAt(0))}</div><div><b>${esc(r.name)}</b> · <a href="tel:${esc(r.phone)}">${esc(r.phone)}</a><br><small>${esc(r.course=='_notify'?'Wants a course in: '+(r.field||'—'):r.title)}${r.session?' · prefers '+esc(r.session):''} · ${new Date(r.created).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</small>${r.note?`<br><small>“${esc(r.note)}”</small>`:''}${r.by&&r.status!='new'?`<br><small class=sub>${esc((CO_R.find(x=>x[0]==r.status)||[,''])[1])} — ${esc(r.by)}</small>`:''}</div>
+  <select data-coreg="${esc(r.id)}" aria-label="What happened">${CO_R.map(([k,l])=>`<option value=${k} ${r.status==k?'selected':''}>${l}</option>`).join('')}</select></div>`).join(''):`<div class=empty>${L.length?'Nobody here.':'No registrations yet. They arrive here when someone registers on the website’s Training page.'}</div>`}</div>`};
+Object.assign(A,{
+ coedit(id){CO.edit=id?id:null;refreshMain();if(id)setTimeout(()=>{const f=$('#cof');f&&(f.scrollIntoView({behavior:'smooth',block:'start'}),f.title.focus({preventScroll:true}))},60)},
+ coclose(id){const c=(CO.d&&CO.d.courses||[]).find(x=>x.id==id);if(!c||!sure('coclose'+id,'Close “'+c.title+'”? It leaves the website; its registrations stay here.'))return;api('/api/courses/close',{id}).then(()=>{toast('✔ Closed — taken off the website');LOADERS.courses()}).catch(e=>toast('✖ '+e.message))},
+ cotab(k){CO.tab=k;refreshMain()}});
+document.addEventListener('submit',e=>{if(e.target.id!='cof')return;e.preventDefault();const f=e.target,v=n=>f[n]?f[n].value:'';
+ const b={id:CO.edit&&CO.edit!='new'?CO.edit:'',title:v('title'),field:v('field'),status:v('status'),summary:v('summary'),learn:v('learn'),who:v('who'),starts:v('starts'),duration:v('duration'),seats:v('seats'),schedule:v('schedule'),place:v('place'),sessions:v('sessions'),fee:v('fee'),cert:v('cert'),showFee:f.showFee.checked};
+ const was=(CO.d.courses.find(c=>c.id==b.id)||{});b.photo=was.photo||'';
+ api('/api/courses/save',b).then(r=>{haptic('success');toast('✔ '+(b.id?'Saved':'Added')+' — on the website within a minute');CO.edit=null;LOADERS.courses()}).catch(er=>toast('✖ '+er.message))},true);
+document.addEventListener('change',e=>{const s=e.target.closest&&e.target.closest('[data-coreg]');if(s){api('/api/courses/reg',{id:s.dataset.coreg,status:s.value}).then(()=>{haptic('tick');toast('✔ Saved');LOADERS.courseregs()}).catch(er=>toast('✖ '+er.message));return}
+ if(e.target.id=='coc'){CO.c=e.target.value;refreshMain()}},true);
+document.addEventListener('input',e=>{if(e.target.id!='coq')return;CO.q=e.target.value;clearTimeout(CO.qt);CO.qt=setTimeout(()=>{refreshMain();const i=$('#coq');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}},250)},true);
+// the rooms, in the menu of the roles that use them
+[['admin',1],['it',1],['trn',1],['front',0],['rec',0],['cc',0]].forEach(([r,edit])=>{const R0=R[r];if(!R0)return;const items=[{l:'Course registrations',i:'📝',b:'courseregs'}];if(edit||r=='front'||r=='rec'||r=='cc')items.unshift({l:'Courses',i:'🎓',b:'courses'});const i=Math.min(2,R0.nav.length);R0.nav.splice(i,0,['Training',items])});
+
 document.addEventListener('change',e=>{const el=e.target.closest&&e.target.closest('[data-wifee]');if(!el||!el.value)return;A.fee(el.dataset.wifee,el.value)},true);
 // ---------- Vacancy poster: post a job in seconds. Used by the Vacancy life cycle (its Post step) or on its own, without the life cycle.
 // Fetch brings the website's open jobs; tap Done on one and everything it already has is filled in — add pay, place and how many, then publish.
@@ -3490,6 +3545,7 @@ document.addEventListener('input',e=>{if(e.target&&e.target.id=='aqq'){AQ.q=e.ta
 document.addEventListener('change',e=>{if(e.target&&e.target.id=='aqc'){AQ.c=e.target.value;refreshMain()}});
 document.head.insertAdjacentHTML('beforeend',`<style>
 .aqbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.aqbar select,.aqbar input{padding:9px 12px;border-radius:12px;border:1px solid var(--bd);background:var(--card);color:inherit;font:inherit}.aqbar input{flex:1;min-width:200px}
+.cof{display:grid;gap:10px;margin:0 0 16px}.cof label{display:grid;gap:5px;font-size:13.5px;font-weight:600}.cof label small{font-weight:400;opacity:.7}.cof input,.cof select,.cof textarea{padding:10px 12px;border-radius:12px;border:1px solid var(--bd);background:var(--card);color:inherit;font:inherit;font-weight:400}.co2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.co3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.cof .cochk{display:flex;gap:8px;align-items:center;font-weight:500}.cobadge{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--ac) 18%,transparent);font-weight:700}@media(max-width:700px){.co2,.co3{grid-template-columns:1fr}}
 .aql{display:grid;gap:8px;margin:12px 0}
 .aqr{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;padding:12px 14px;border-radius:14px;border:1px solid var(--bd);background:var(--card)}
 .aqr.aqdone{opacity:.72}.aqf{font-size:26px;width:40px;text-align:center}.aqw small{display:block;color:var(--mut)}.aqa{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}

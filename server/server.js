@@ -271,6 +271,7 @@ setInterval(rehubPurge, 6 * 3600e3).unref();
 const office = require('./office.js')({ DATA_DIR, loadState, commit: s => commit(s), broadcast: o => broadcast(o), activity, appendActivity, ai, PORT, ipOf: realIp, extraFor: (p, w) => vflow.dailyTasks(p.id, p.name, w.from, w.to), dailyText: l => vflow.dailyText(l) });
 const urgent = require('./urgent.js')({ DATA_DIR, loadState, broadcast: o => broadcast(o), appendActivity, secEvent: (t, w) => office.secEvent(t, w) });
 const photos = require('./photos.js')({ DATA_DIR, urgent, appendActivity: a => appendActivity({ t: a.t, by: a.who, text: a.what }) });
+const courses = require('./courses.js')({ DATA_DIR, urgent, appendActivity: a => appendActivity(a), broadcast });
 setTimeout(() => { try { photos.autoRefresh(); } catch (e) { console.error('photo refresh:', e.message); } }, 60e3);
 const inquiries = require('./inquiries.js')({ DATA_DIR, broadcast: o => broadcast(o), appendActivity: a => appendActivity(a), urgent });
 const cvs = require('./cvs.js')({ DATA_DIR, urgent, appendActivity: a => appendActivity(a) });
@@ -582,6 +583,19 @@ const server = http.createServer((req, res) => {
       }
       return { jobs: global.__oj.jobs, at: global.__oj.t };
     });
+  }
+  // Training & courses (the website's Training page): the course list and the registrations collected from the website
+  if (p === '/api/courses' || p.startsWith('/api/courses/')) {
+    const me = whoFrom(req), it = hasIT(req);
+    const run = fn => Promise.resolve().then(fn).then(r => json(res, 200, r)).catch(e => json(res, e.code >= 400 && e.code < 600 ? e.code : 400, { error: e.message || String(e) }));
+    const body = (n, fn) => readBody(req, n, buf => run(() => fn(JSON.parse(buf.toString() || '{}'))));
+    if (!me && !it) return json(res, 401, { error: 'Sign in first.' });
+    if (p === '/api/courses') return run(() => courses.view(me, it));
+    if (p === '/api/courses/save' && post) return body(2e4, b => courses.save(me, b, it));
+    if (p === '/api/courses/close' && post) return body(2e3, b => courses.remove(me, String(b.id || ''), it));
+    if (p === '/api/courses/regs') return run(() => courses.regView(me, it));
+    if (p === '/api/courses/reg' && post) return body(2e3, b => courses.setReg(me, b, it));
+    return json(res, 404, { error: 'Not found' });
   }
   if (p.startsWith('/api/photos/')) {
     const me = whoFrom(req), q = url.searchParams;
