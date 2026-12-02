@@ -29,6 +29,9 @@ module.exports = function makeCourses({ DATA_DIR, urgent, appendActivity, broadc
     const L = list().filter(c => c.status !== 'closed').map(pub);
     try { await urgent.remote('/api/hub/courses', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ courses: L }) }); pushErr = ''; }
     catch (e) { pushErr = e.message; }
+    // what the office did with each registration (last 120 days), so the person sees it in My Elite → Journey
+    const since = Date.now() - 120 * 864e5, S = regs().filter(r => (r.t || r.created || 0) >= since).map(r => ({ id: r.id, status: r.status, t: r.t || r.created }));
+    if (S.length) try { await urgent.remote('/api/hub/course-status', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items: S }) }); } catch (e) {}
   }
   const pushSoon = () => { clearTimeout(pushing); pushing = setTimeout(push, 300); };
 
