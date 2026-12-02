@@ -302,7 +302,12 @@ setInterval(() => { const now = Date.now(); for (const [k, v] of fails) if (!v.s
 // A deployed update is used only while it is newer than the screens that came with this engine:
 // when the engine itself is updated (new installer, or the cloud's automatic update), its newer screens win.
 const mtime = f => { try { return fs.statSync(f).mtimeMs; } catch (e) { return 0; } };
-const activeUiDir = () => { const l = mtime(path.join(LIVE_UI, 'index.html')); return l && l >= mtime(path.join(BUNDLED_UI, 'index.html')) ? LIVE_UI : BUNDLED_UI; };
+// Each screens file carries its version (<meta name="hub-ui">). Screens older than the ones that came with
+// this engine never win, so a late or cached copy from the update address cannot roll the Hub back.
+const uiStamp = html => { const m = /<meta name="hub-ui" content="(\d+)\.(\d+)\.(\d+)"/.exec(html || ''); return m ? (+m[1]) * 1e6 + (+m[2]) * 1e3 + (+m[3]) : 0; };
+const stampOf = f => { try { return uiStamp(fs.readFileSync(f, 'utf8').slice(0, 40000)); } catch (e) { return 0; } };
+const activeUiDir = () => { const lf = path.join(LIVE_UI, 'index.html'), bf = path.join(BUNDLED_UI, 'index.html'), l = mtime(lf); if (!l) return BUNDLED_UI;
+  const ls = stampOf(lf), bs = stampOf(bf); if (ls !== bs) return ls > bs ? LIVE_UI : BUNDLED_UI; return l >= mtime(bf) ? LIVE_UI : BUNDLED_UI; };
 const hashOf = buf => crypto.createHash('sha1').update(buf).digest('hex').slice(0, 10);
 const activeHtml = () => fs.readFileSync(path.join(activeUiDir(), 'index.html'), 'utf8');
 function uiVersion() { try { return hashOf(fs.readFileSync(path.join(activeUiDir(), 'index.html'))); } catch (e) { return 'none'; } }
@@ -334,6 +339,7 @@ async function checkSource(manual) {
     const v = hashOf(Buffer.from(html));
     cfg.lastCheck = Date.now(); cfg.lastError = null;
     if (v === uiVersion()) { writeJSON(SRC_CFG, cfg); return { ok: true, msg: 'Already up to date (' + v + ').' }; }
+    if (uiStamp(html) < stampOf(path.join(BUNDLED_UI, 'index.html'))) { writeJSON(SRC_CFG, cfg); return { ok: true, msg: 'The update address has older screens than this Hub, so they were not used.' }; }
     if (cfg.auto !== false) {
       const info = goLive(html); cfg.lastApplied = { v, t: Date.now() }; writeJSON(SRC_CFG, cfg);
       return { ok: true, msg: 'New version ' + info.v + ' applied for everyone.' };
