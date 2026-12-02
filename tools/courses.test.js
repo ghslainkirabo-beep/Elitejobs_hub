@@ -34,5 +34,15 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   // closing takes it off the website but keeps it and its registrations
   C.remove(ADMIN, 'waiter-basics-2'); await wait(400); assert.ok(!site.courses.some(c => c.id === 'waiter-basics-2')); assert.equal(C.view(ADMIN).courses.length, 2);
   assert.ok(acts.some(t => /added the course/.test(t)) && acts.some(t => /closed the course/.test(t)) && acts.some(t => /new course registration/.test(t)), 'logged');
+  // history: what changed, from what to what, by whom
+  C.save(COACH, { id: 'waiter-basics', title: 'Waiter basics', field: 'hospitality', summary: 'Serve guests', learn: 'Greeting\nOrders', seats: 2, sessions: 'Morning\nAfternoon', fee: '15,000 RWF', starts: '2026-12-21', status: 'open' });
+  const h = C.view(ADMIN).courses.find(c => c.id === 'waiter-basics').history;
+  assert.equal(h[0].what, 'changed'); assert.deepEqual(h[0].changes.map(x => [x.label, x.from, x.to]), [['start date', '2026-12-14', '2026-12-21']]); assert.equal(h[0].by, 'Coach');
+  assert.equal(h.at(-1).what, 'added');
+  const n = C.view(ADMIN).courses.find(c => c.id === 'waiter-basics').history.length;
+  C.save(COACH, { id: 'waiter-basics', title: 'Waiter basics', field: 'hospitality', summary: 'Serve guests', learn: 'Greeting\nOrders', seats: 2, sessions: 'Morning\nAfternoon', fee: '15,000 RWF', starts: '2026-12-21', status: 'open' });
+  assert.equal(C.view(ADMIN).courses.find(c => c.id === 'waiter-basics').history.length, n, 'saving with no change records nothing');
+  assert.ok(acts.some(t => /start date 2026-12-14 → 2026-12-21/.test(t)), 'the activity log says what changed');
+  const steps = C.regView(ADMIN).regs.find(r => r.id === 'CR-1').steps; assert.deepEqual(steps.map(x => x.status), ['new', 'enrolled']); assert.equal(steps[1].by, 'Desk');
   console.log('ALL PASS'); process.exit(0);
 })().catch(e => { console.error(e); process.exit(1); });
