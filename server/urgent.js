@@ -233,6 +233,10 @@ module.exports = function makeUrgent({ DATA_DIR, loadState, broadcast, appendAct
     if (b.title !== undefined) { body.title = String(b.title).trim().slice(0, 80); if (body.title.length < 3) throw err('Give the job a short title.'); }
     if (b.until) { body.expires = Date.parse(b.until); if (!(body.expires > Date.now() + 6e4)) throw err('Choose an end time in the future.'); }
     if (b.meta) { const m = b.meta; if (Number(m.salMin) && Number(m.salMax) && Number(m.salMin) > Number(m.salMax)) throw err('The lowest pay can’t be higher than the highest pay.'); body.meta = { salMin: Number(m.salMin) || 0, salMax: Number(m.salMax) || 0, loc: String(m.loc || ''), desc: String(m.desc || ''), ...(m.cur ? { cur: String(m.cur).toUpperCase().slice(0, 3) } : {}) }; }
+    if (Array.isArray(b.photos)) {   // change the job's photos (up to 2, kept on our website); the rest of the job stays as it is
+      const L = b.photos.map(String).filter(u => /^\/api\/media\/[a-z0-9]{6,40}$/.test(u)).slice(0, 2); if (!L.length) throw err('Choose at least one photo.');
+      body.meta = { ...(body.meta || {}), photos: L, credit: (Array.isArray(b.credit) ? b.credit : []).map(x => String(x || '').slice(0, 60)).slice(0, 2) };
+    }
     if (b.country !== undefined) body.country = ctryOf(b.country);
     if (b.place !== undefined) body.place = String(b.place); if (b.text !== undefined) body.text = String(b.text);
     if (b.rules) body.rules = rulesOf(b.rules);

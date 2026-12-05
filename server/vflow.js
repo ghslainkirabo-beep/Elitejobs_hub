@@ -267,6 +267,7 @@ module.exports = function ({ DATA_DIR, urgent, staffOf, stateOf, appendActivity,
     if (!loc) throw err('Write where the job is.');
     const body = { id: v.post.id, title, cap, meta: { salMin, salMax, loc, desc } };
     if (b.until) body.until = b.until;
+    if (Array.isArray(b.photos)) { body.photos = b.photos; body.credit = b.credit; ch.push('photos'); }
     await urgent.editPost(p, body);
     if (salMin !== v.salMin || salMax !== v.salMax) ch.push(`pay ${salMin || '—'}–${salMax || '—'}`);
     if (cap !== v.post.cap) ch.push(`limit ${v.post.cap || '—'} → ${cap}`);
