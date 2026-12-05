@@ -22,19 +22,16 @@ const throws=async(f,re)=>{try{await f();assert.fail('should refuse')}catch(e){a
  vf.claimPost(S('P'),v.id); vf.posted(S('P'),v.id,'UJ-1','Receptionist',3,Date.now()+864e5);
  assert.equal(T('P',v.id),undefined,'the poster is done: it leaves them');
  apps=[{id:'a1',post:'UJ-1',status:'new',data:{name:'A'}},{id:'a2',post:'UJ-1',status:'new',data:{name:'B'}}];
- assert.equal(T('C',v.id).me.ready,false); assert.match(T('C',v.id).me.why,/2 of 3/);
- assert.equal(T('O',v.id).me.ready,false);
- await throws(()=>vf.callApprove(S('C'),v.id),/limit: 2 of 3/);
+ // Dec 2026: a vacancy never waits forever — calling can start before the limit
+ assert.equal(T('C',v.id).me.ready,true); assert.match(T('C',v.id).me.why,/2 of 3 have applied — you can start now/);
  apps.push({id:'a3',post:'UJ-1',status:'new',data:{name:'C'}});
  assert.equal(T('C',v.id).me.ready,true); assert.equal(T('O',v.id).me.ready,true,'the substitute too');
- await throws(()=>vf.callApprove(S('O'),v.id),/Call at least one applicant first/);
  apps.forEach((a,i)=>{a.status='done';a.outcome=i<2?'coming':'no-answer'});
  await vf.callApprove(S('O'),v.id);
  assert.ok(removed.some(u=>u.includes('UJ-1/remove')));
  assert.equal(T('C',v.id),undefined); assert.equal(T('O',v.id),undefined,'Call Center done: it leaves them');
  assert.equal(T('H',v.id).me.ready,true); assert.equal(T('I1',v.id).me.ready,false);
  await throws(()=>vf.complete(S('C'),v.id),/belongs to HR/);
- await throws(()=>vf.complete(S('H'),v.id),/Press Filter first/);
  assert.equal(vf.hrFilter(S('H'),v.id).kept,2);
  vf.complete(S('H'),v.id);
  assert.equal(T('I1',v.id).me.ready,true); assert.equal(T('I2',v.id).me.ready,true);
@@ -97,5 +94,13 @@ const throws=async(f,re)=>{try{await f();assert.fail('should refuse')}catch(e){a
  const g=vf.grantsView(S('A')); const h=g.staff.find(z=>z.id==='H'); assert.equal(h.hr,false); assert.equal(h.set.hr,true); assert.equal(h.set.cc,false);
  // the Urgent hiring room honours the powers too
  assert.deepEqual(vf.powers(S('O')),{post:false,review:true});
+ // Dec 2026: a vacancy with nobody applying, nobody coming and nobody interviewed still moves to the end — never stuck
+ const e=vf.create(S('H'),{title:'Night guard',need:1}).vac;
+ vf.claimPost(S('P'),e.id); vf.posted(S('P'),e.id,'UJ-9','Night guard',5,Date.now()+864e5);
+ vf.ocOpen(S('C'),e.id); await vf.callApprove(S('C'),e.id);
+ vf.complete(S('A'),e.id);
+ vf.intApprove(S('I1'),e.id); vf.saveUp(S('I1'),e.id); vf.pushUp(S('I1'),e.id);
+ vf.rmApprove(S('A'),e.id);
+ assert.ok(acts.some(t=>/Night guard/.test(t)));
  console.log('ALL PASS');
 })().catch(e=>{console.error('FAIL',e);process.exit(1)});

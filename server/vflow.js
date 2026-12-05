@@ -66,8 +66,7 @@ module.exports = function ({ DATA_DIR, urgent, staffOf, stateOf, appendActivity,
       else { me.act = 'post'; me.ready = true; me.why = ''; }
     } else if (v.stage === 'call' && R.cc) {
       me.act = 'call';
-      if (limitReached(v, apps.length) || v.oc) { me.ready = true; me.why = ''; }
-      else me.why = v.post && v.post.cap ? `Opens at the limit: ${apps.length} of ${v.post.cap} have applied` : 'Waiting for the first person to apply';
+      me.ready = true; me.why = limitReached(v, apps.length) || v.oc ? '' : (v.post && v.post.cap ? `${apps.length} of ${v.post.cap} have applied — you can start now` : `${apps.length} applied — you can start now`);
     } else if (v.stage === 'hr' && (R.hr || R.admin)) { me.act = 'complete'; me.ready = true; me.why = ''; }
     else if (v.stage === 'post' && !R.post) me.why = 'Waiting for the poster';
     else if ((v.stage === 'notice' || (v.stage === 'upcoming' && !mineUp(v, p))) && R.int) { me.act = 'interview'; me.ready = true; me.why = ''; }
@@ -159,7 +158,7 @@ module.exports = function ({ DATA_DIR, urgent, staffOf, stateOf, appendActivity,
   function ocOpen(p, id) {
     const R = rights(p); needCc(R);
     const db = load(), v = find(db, id); if (v.stage !== 'call') throw err('This vacancy isn’t at the calling step.', 409);
-    const apps = applicantsOf(v); if (!v.oc && !limitReached(v, apps.length)) throw err(v.post && v.post.cap ? `Calling opens at the applicant limit: ${apps.length} of ${v.post.cap} have applied.` : 'No one has applied yet.', 409);
+    const apps = applicantsOf(v);   // Dec 2026: calling can start before the applicant limit, so a vacancy never waits forever
     if (!v.oc) { v.oc = { opened: { ...who(p), t: Date.now() }, claims: {}, by: {} }; hist(v, p, 'approved it — calling started in Vacancy on call'); save(db); log(p, `opened “${v.title}” in Vacancy on call (${apps.length} applicants)`); ping(); }
     return { ok: true };
   }
@@ -203,11 +202,9 @@ module.exports = function ({ DATA_DIR, urgent, staffOf, stateOf, appendActivity,
   async function callApprove(p, id) {                       // Finish: the calling is over for everyone
     const R = rights(p); needCc(R);
     const db = load(), v = find(db, id); if (v.stage !== 'call') throw err('This vacancy isn’t at the calling step.', 409);
-    const apps = applicantsOf(v); if (!apps.length) throw err('No one has applied yet.', 409);
-    if (!v.oc && !limitReached(v, apps.length)) throw err(`The Call Center’s step opens at the applicant limit: ${apps.length} of ${v.post.cap} have applied.`, 409);
+    const apps = applicantsOf(v);   // Dec 2026: a vacancy never gets stuck — Finish works even with nobody applied or nobody called
     const busy = Object.values((v.oc && v.oc.claims) || {}).filter(c => live(c) && c.id !== p.id);
     if (busy.length) throw err(`${busy[0].name} is still on a call. Finish works when nobody is calling.`, 409);
-    if (!apps.some(a => a.status === 'done')) throw err('Call at least one applicant first.', 409);
     try { await urgent.remote(`/api/hub/posts/${encodeURIComponent(v.post.id)}/remove`, { method: 'POST' }); } catch (e) { /* already ended on the website */ }
     const by = (v.oc && v.oc.by) || {};
     v.call = { by: who(p), t: Date.now(), day: kDay(), list: apps.map(a => ({ app: a.id, name: s(a.data.name, 60), phone: s(a.data.phone, 30), wa: s(a.data.whatsapp, 30), email: s(a.data.email, 100), lives: s(a.data.lives, 80), gender: a.data.gender || '', outcome: a.status === 'done' ? a.outcome || '' : 'not-called', note: s(a.note, 200), calledBy: a.status === 'done' ? (by[a.id] || { name: a.reviewer || '' }).name : '' })) };
@@ -222,9 +219,9 @@ module.exports = function ({ DATA_DIR, urgent, staffOf, stateOf, appendActivity,
   function complete(p, id) {
     const R = rights(p); if (!(R.hr || R.admin)) throw err('This step belongs to HR.', 403);
     const db = load(), v = find(db, id); if (v.stage !== 'hr') throw err('This vacancy isn’t waiting for HR.', 409);
-    if (!v.hrf) throw err('Press Filter first: it keeps only the people coming on site.', 409);
-    const keep = v.call.list.filter(x => x.outcome === 'coming'); if (!keep.length) throw err('Nobody is coming on site, so there is no one to interview.', 409);
-    v.hr = { by: who(p), t: Date.now(), keep, removed: v.call.list.length - keep.length }; v.stage = 'notice';
+    if (!v.hrf) v.hrf = { ...who(p), t: Date.now(), auto: true };   // Push filters by itself
+    const keep = ((v.call && v.call.list) || []).filter(x => x.outcome === 'coming');   // may be nobody: the interviewers can still add walk-ins
+    v.hr = { by: who(p), t: Date.now(), keep, removed: ((v.call && v.call.list) || []).length - keep.length }; v.stage = 'notice';
     hist(v, p, `completed it — ${keep.length} coming on site kept, ${v.hr.removed} removed`); save(db);
     log(p, `completed the vacancy “${v.title}”: ${keep.length} coming on site go to interviews`); ping();
     return { ok: true };
@@ -489,14 +486,12 @@ module.exports = function ({ DATA_DIR, urgent, staffOf, stateOf, appendActivity,
   function saveUp(p, id) {
     const R = rights(p); needInt(p, R);
     const db = load(), v = find(db, id); if (v.stage !== 'upcoming') throw err('This vacancy isn’t in Upcoming.', 409);
-    if (!Object.keys(v.int.cands || {}).length) throw err('Add at least one recipient first.', 409);
     v.int.saved = { ...who(p), t: Date.now() }; hist(v, p, 'saved it for every interviewer'); save(db); log(p, `saved “${v.title}” in every interviewer’s Upcoming`); ping();
     return { ok: true };
   }
   function pushUp(p, id) {
     const R = rights(p); needInt(p, R);
     const db = load(), v = find(db, id); if (v.stage !== 'upcoming') throw err('This vacancy isn’t in Upcoming.', 409);
-    if (!Object.keys(v.int.cands || {}).length) throw err('Add at least one recipient first.', 409);
     closeVac(v, p, `finished the vacancy card — it went to Interview remarks`); save(db); log(p, `finished “${v.title}”: it went to Interview remarks`); ping();
     return { ok: true };
   }
