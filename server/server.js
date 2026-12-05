@@ -320,7 +320,7 @@ function rehubRestore(me, id) {
   return { ok: true };
 }
 setInterval(rehubPurge, 6 * 3600e3).unref();
-const office = require('./office.js')({ DATA_DIR, loadState, commit: s => commit(s), broadcast: o => broadcast(o), activity, appendActivity, ai, PORT, ipOf: realIp, extraFor: (p, w) => vflow.dailyTasks(p.id, p.name, w.from, w.to), dailyText: l => vflow.dailyText(l) });
+const office = require('./office.js')({ DATA_DIR, loadState, commit: s => commit(s), broadcast: o => broadcast(o), activity, appendActivity, ai, PORT, ipOf: realIp, extraFor: (p, w) => [...vflow.dailyTasks(p.id, p.name, w.from, w.to), ...(typeof tasking !== 'undefined' ? tasking.reportFor(p.id, w.from, w.to) : [])], dailyText: l => { const v = l.filter(x => !x.__tk), k = l.filter(x => x.__tk); return [v.length ? vflow.dailyText(v) : '', k.length ? tasking.reportText(k) : ''].filter(Boolean).join('\n'); } });
 const urgent = require('./urgent.js')({ DATA_DIR, loadState, broadcast: o => broadcast(o), appendActivity, secEvent: (t, w) => office.secEvent(t, w) });
 const photos = require('./photos.js')({ DATA_DIR, urgent, appendActivity: a => appendActivity({ t: a.t, by: a.who, text: a.what }) });
 const courses = require('./courses.js')({ DATA_DIR, urgent, appendActivity: a => appendActivity(a), broadcast });
@@ -330,6 +330,7 @@ const cvs = require('./cvs.js')({ DATA_DIR, urgent, appendActivity: a => appendA
 const vflow = require('./vflow.js')({ DATA_DIR, urgent, staffOf: () => (loadState().staff || []).filter(x => !x.left), stateOf: () => loadState() || {}, appendActivity: a => appendActivity(a), broadcast: o => broadcast(o), note: (r, t) => office.hubNote(r, t) });
 urgent.setPowerHook(p => vflow.powers(p));
 const appsCycle = require('./apps.js')({ DATA_DIR, urgent, rightsOf: p => vflow.rights(p), appendActivity: a => appendActivity(a), broadcast: o => broadcast(o) });
+const catphotos = require('./catphotos.js')({ DATA_DIR, urgent, appendActivity: a => appendActivity(a), broadcast: o => broadcast(o), groups: () => photos.groups() });
 const tasking = require('./tasking.js')({ DATA_DIR, staffOf: () => (loadState().staff || []).filter(x => !x.left), appendActivity: a => appendActivity(a), broadcast: o => broadcast(o), note: (r, t) => office.hubNote(r, t) });
 const appStatus = require('./status.js')({ DATA_DIR, urgent, sendSms: (to, t) => inquiries.sendSms(to, t), smsReady: () => inquiries.smsView().ready, appendActivity: a => appendActivity(a) });
 const smart = require('./match.js')({ DATA_DIR, rightsOf: p => vflow.rights(p) });
@@ -678,6 +679,16 @@ const server = http.createServer((req, res) => {
     if (p === '/api/apps/result' && post) return body(4e3, b => appsCycle.setResult(me, b));
     if (p === '/api/apps/share' && post) return body(2e3, b => appsCycle.share(me, b));
     if (p === '/api/apps/appeal' && post) return body(4e3, b => appsCycle.answerAppeal(me, b));
+    return json(res, 404, { error: 'Not found' });
+  }
+  if (p.startsWith('/api/catphotos')) {
+    const me = whoFrom(req);
+    const run = fn => Promise.resolve().then(fn).then(r => json(res, 200, r)).catch(e => json(res, e.code >= 400 && e.code < 600 ? e.code : 400, { error: e.message || String(e) }));
+    const body = (n, fn) => readBody(req, n, buf => run(() => fn(JSON.parse(buf.toString() || '{}'))));
+    if (!me) return json(res, 401, { error: 'Sign in first.' });
+    if (p === '/api/catphotos') return run(() => catphotos.view(me));
+    if (p === '/api/catphotos/upload' && post) return body(3e6, b => catphotos.upload(me, b));
+    if (p === '/api/catphotos/remove' && post) return body(2e3, b => catphotos.remove(me, b));
     return json(res, 404, { error: 'Not found' });
   }
   if (p.startsWith('/api/tk/')) {

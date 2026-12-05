@@ -309,7 +309,26 @@ module.exports = function ({ DATA_DIR, staffOf, appendActivity, broadcast, note 
     const f = all.find(x => x.k === k); if (!f) throw err('Not found', 404);
     return { path: path.join(FD, f.k), name: f.name, type: f.type };
   }
+  // for the daily/weekly report: the person's work arranged by task (boss, Dec 2026)
+  function reportFor(uid, from, to) {
+    const d = loadT(), out = [];
+    for (const t of d.tasks) { const a = t.asg[uid]; if (!a || t.cancelled && (t.cancelled.t < from)) continue;
+      if ((a.ok || t.created) > to || (a.sub && a.sub < from)) continue;
+      const pr = progress(t, a), reps = (a.reports || []).filter(r => r.t >= from && r.t <= to), proofs = Object.values(a.proofs || {}).filter(x => x.t >= from && x.t <= to).length;
+      const calls = t.kind === 'calls' ? Object.values(a.calls || {}).filter(x => x.t >= from && x.t <= to).length : 0;
+      const marked = t.kind === 'interview' && a.int ? a.int.recs.filter(r => r.done >= from && r.done <= to).length : 0;
+      out.push({ __tk: true, title: t.title, by: t.by.name, kind: t.kind, st: a.st, pct: pr.pct, line: pr.line, reps: reps.map(r => r.text).filter(Boolean), proofs, calls, marked, due: t.due });
+    }
+    return out;
+  }
+  function reportText(L) {
+    if (!L.length) return '';
+    const K = { outside: 'outside the Hub', calls: 'calls', interview: 'interviews' }, S = { new: 'not approved yet', working: 'in progress', submitted: 'submitted' };
+    return '\nTASKS (Tasking)\n' + L.map((x, i) => `${i + 1}. ${x.title} — from ${x.by}, ${K[x.kind]}, ${S[x.st]}${x.due ? ', due ' + x.due : ''}\n   Checked by the Hub: ${x.pct}% (${x.line})` +
+      (x.calls ? `\n   Contacts marked in this period: ${x.calls}` : '') + (x.marked ? `\n   Recipients marked in this period: ${x.marked}` : '') + (x.proofs ? `\n   Proof added in this period: ${x.proofs}` : '') +
+      (x.reps.length ? x.reps.map(r => `\n   Report: ${r}`).join('') : '')).join('\n');
+  }
   const newCount = p => { try { return load().tasks.filter(t => !t.cancelled && t.asg[p.id] && t.asg[p.id].st === 'new').length; } catch (e) { return 0; } };
 
-  return { me, access, grant, create, accept, report, proof, call, intStart, intAdd, intMark, intRemove, intFinish, intRewind, submit, ask, cancel, file, newCount, _t: { contactsIn, at18, checkProof, finals, progress } };
+  return { reportFor, reportText, me, access, grant, create, accept, report, proof, call, intStart, intAdd, intMark, intRemove, intFinish, intRewind, submit, ask, cancel, file, newCount, _t: { contactsIn, at18, checkProof, finals, progress } };
 };

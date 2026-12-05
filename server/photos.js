@@ -173,7 +173,9 @@ module.exports = function photos({ DATA_DIR, urgent, appendActivity }) {
     'field:hospitality': ['african waiter restaurant'], 'field:office-admin': ['african office receptionist'], 'field:corporate': ['business meeting', 'office team', 'african office computer'], 'field:operations': ['african warehouse worker'], 'job:data': ['data entry typing', 'african office computer'], 'job:counterlady': ['african shop counter'], 'job:supervisor': ['team leader', 'supervisor team', 'african manager team'], 'job:cashier': ['cashier', 'supermarket cashier', 'cash register shop']
   };
   const push = d => urgent.remote('/api/hub/fieldpics', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ map: d.map }) });
+  const uploadsOnly = () => fs.existsSync(path.join(DATA_DIR, 'photos-uploads-only.flag'));
   function fillDefaults(p, opt) {
+    if (uploadsOnly()) throw err('Job photos now come only from Category photos (uploaded by the office), not from the internet.', 409);
     opt = opt || {};
     signed(p); if (!boss(p)) throw err('Only IT or Admin can refresh the default photos.', 403);
     if (!key()) throw err('Add the Pixabay key first.', 409);
@@ -232,6 +234,7 @@ module.exports = function photos({ DATA_DIR, urgent, appendActivity }) {
     '/api/media/px42476t3t0w1k6l18046a', '/api/media/px2j1m1l4w6x034e5y1918', '/api/media/px413k422e2q373l695r5g', '/api/media/px596w21604m6r4b1c1h59',
     '/api/media/px342c2v5b1o39505f1q5x', '/api/media/px3q2y1m4y3z472r512n5l', '/api/media/px2t5z486c595y2a0y241e', '/api/media/px2u436k0i2n2w5q0o5n4f'];
   function autoRefresh() {
+    if (uploadsOnly()) return false;
     const d = defs(); if (!key() || d.rules === RULES || filling) return false;
     const U = rj(USED, {}), bad = new Set(WRONG);
     for (const id of Object.keys(U)) if (bad.has(U[id]) && !d.ban.includes(id)) d.ban.push(id);
@@ -244,5 +247,5 @@ module.exports = function photos({ DATA_DIR, urgent, appendActivity }) {
     }
     wj(DEF, d); fillDefaults({ name: 'the Hub (automatic, new photo rules)', role: 'it' }); return true;
   }
-  return { status, setKey, search, jobSearch, use, fillDefaults, defaultsList, defaultsRemove, defaultsAdd, autoRefresh };
+  return { status, setKey, search, jobSearch, use, fillDefaults, defaultsList, defaultsRemove, defaultsAdd, autoRefresh, groups: () => DEFAULTS };
 };

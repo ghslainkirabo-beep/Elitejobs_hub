@@ -73,5 +73,9 @@ const P = id => STAFF.find(x => x.id === id), b64 = s => Buffer.from(s).toString
   assert.ok(!T.me(P('i1')).tasks.some(t => t.id === iv2.id)); assert.ok(T.me(P('a')).given.some(t => t.id === iv2.id && t.cancelled));
   // files: only people on the task or its giver
   const tf = T.me(P('h')).given.find(t => t.id === c.id).files[0]; assert.throws(() => T.file(P('t'), c.id, tf.k), /Not allowed/); assert.ok(T.file(P('c2'), c.id, tf.k).path);
+  // the daily report lists the person's tasks, each with the Hub's check and what they reported
+  const R = T.reportFor('t', Date.now() - 864e5, Date.now() + 1000); assert.equal(R[0].title, 'Website mobilisation'); assert.ok(R[0].reps[0].includes('Built the page'));
+  const txt = T.reportText(R); assert.match(txt, /TASKS \(Tasking\)/); assert.match(txt, /Checked by the Hub: \d+%/);
+  assert.equal(T.reportFor('c1', Date.now() - 864e5, Date.now() + 1000)[0].calls, 2);
   console.log('ALL PASS'); process.exit(0);
 })().catch(e => { console.error(e); process.exit(1); });
