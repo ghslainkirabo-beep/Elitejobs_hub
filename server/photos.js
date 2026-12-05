@@ -91,6 +91,14 @@ module.exports = function photos({ DATA_DIR, urgent, appendActivity }) {
   // Pixabay lists a photo's tags most important first: the job (or how it is done) must be one of the first three,
   // so a photo where the job is only a side detail doesn't count
   const head = h => ' ' + String(h.tags || '').toLowerCase().split(',').slice(0, 3).map(x => x.trim()).join(' , ') + ' ';
+  // job photos (Dec 2026, "100% the position"): the exact job must be one of the first TWO tags; only true names of the
+  // same job count (a waitress photo for Waitress, an accountant for Accountant), never a place or a related job
+  const SAME = { waiter: ['waiter', 'waiters'], waitress: ['waitress', 'waitresses'], bartender: ['bartender', 'barman', 'barista'], barman: ['barman', 'bartender'], cashier: ['cashier'],
+    accountant: ['accountant', 'accounting', 'bookkeeper'], receptionist: ['receptionist', 'reception'], supervisor: ['supervisor'], manager: ['manager'], driver: ['driver', 'chauffeur'],
+    sales: ['saleswoman', 'salesman', 'salesperson', 'sales assistant', 'shop assistant'], salesperson: ['salesperson', 'saleswoman', 'salesman'], counter: ['shop assistant', 'sales clerk', 'counter'],
+    nurse: ['nurse'], chef: ['chef'], cook: ['cook', 'chef'], cleaner: ['cleaner', 'cleaning lady', 'janitor'], teacher: ['teacher'], 'data-entry': ['data entry', 'typing', 'typist'] };
+  const head2 = h => ' ' + String(h.tags || '').toLowerCase().split(',').slice(0, 2).map(x => x.trim()).join(' , ') + ' ';
+  const strictJob = (h, W) => { const t = head2(h); return W.some(w => (SAME[w] || [w]).some(x => new RegExp('(^|[ ,])' + x.replace(/[-]/g, '[ -]') + '([ ,]|$)', 'i').test(t))); };
   const aboutJob = (h, W) => { const t = head(h); return terms(W).some(w => w.includes(' ') ? t.includes(w) : new RegExp('\\b' + w.slice(0, Math.min(w.length, 6)), 'i').test(t)); };
   // never toys, statues, posed fashion shots, drawings or weapons — only real people at work
   const FAKE = /\b(figurine|figure|figures|toy|toys|statue|sculpture|doll|dolls|miniature|puppet|lego|playmobil|mannequin|fashion|glamour|sexy|erotic|lingerie|bikini|pinup|cosplay|costume|halloween|fantasy|zombie|horror|render|illustration|cartoon|drawing|soldier|soldiers|army|military|war|weapon|gun|rifle|pistol|parade|ceremony|ceremonial|vatican|swiss|guardsman|piano|pinup)\b/i;
@@ -114,11 +122,11 @@ module.exports = function photos({ DATA_DIR, urgent, appendActivity }) {
   }
   // only photos whose description names the job (or where it is done): if Pixabay has none, the answer is none — never a
   // nice photo of somebody doing something else. `avoid` keeps one photo from being used for two different jobs.
-  async function jobPhotos(p, job, nAf = 6, nFo = 4, avoid) {
-    signed(p); const W = jobWords(job); if (!W.length) return { af: [], fo: [] };
+  async function jobPhotos(p, job, nAf = 6, nFo = 4, avoid, strict) {
+    signed(p); const W = strict ? [strict] : jobWords(job); if (!W.length) return { af: [], fo: [] };
     const base = W.join(' '), seen = new Set(avoid || []);
     const by = new Set(), ban = banned(); // one photo per photographer, so the same shoot doesn't show twice
-    const take = (L, n, ok) => { const out = []; for (const h of L) { if (out.length >= n) break; if (!seen.has(h.id) && !ban.has(h.id) && !by.has(h.by) && real(h) && aboutJob(h, W) && ok(h)) { seen.add(h.id); by.add(h.by); out.push(h); } } return out; };
+    const take = (L, n, ok) => { const out = []; for (const h of L) { if (out.length >= n) break; if (!seen.has(h.id) && !ban.has(h.id) && !by.has(h.by) && real(h) && (strict ? strictJob(h, W) : aboutJob(h, W)) && ok(h)) { seen.add(h.id); by.add(h.by); out.push(h); } } return out; };
     let af = take([...await raw(p, 'african ' + base, true), ...await raw(p, base + ' africa', true)], nAf, isAfrican);
     if (af.length < nAf) af = af.concat(take([...await raw(p, 'black ' + base, true), ...await raw(p, 'african ' + base, false)], nAf - af.length, isAfrican));
     let fo = take(await raw(p, base, true), nFo, h => isPeople(h) && !isAfrican(h));
@@ -163,7 +171,7 @@ module.exports = function photos({ DATA_DIR, urgent, appendActivity }) {
     'tpl:hosp': ['african waiter restaurant', 'african waitress', 'african chef kitchen'], 'tpl:clean': ['african cleaner cleaning'], 'tpl:secur': ['african security guard'],
     'tpl:drive': ['african driver car', 'delivery truck africa'], 'tpl:tech': ['african software developer'], 'tpl:fin': ['african accountant', 'african cashier'], 'tpl:sales': ['african sales shop'],
     'tpl:health': ['african nurse hospital'], 'tpl:build': ['african construction worker'], 'tpl:edu': ['african teacher classroom'], 'tpl:office': ['african receptionist office', 'african office team'], 'tpl:gen': ['african people working'],
-    'job:waiter': ['waiter'], 'job:waitress': ['waitress'], 'job:bartender': ['bartender'], 'job:barman': ['bartender'], 'job:cashier': ['cashier'], 'job:accountant': ['accountant'],
+    'job:data-entry': ['data entry office'], 'job:waiter': ['waiter'], 'job:waitress': ['waitress'], 'job:bartender': ['bartender'], 'job:barman': ['bartender'], 'job:cashier': ['cashier'], 'job:accountant': ['accountant'],
     'job:receptionist': ['receptionist'], 'job:manager': ['manager office'], 'job:supervisor': ['supervisor'], 'job:driver': ['driver'], 'job:sales': ['saleswoman shop'], 'job:counter': ['shop counter'],
     'job:nurse': ['nurse'], 'job:cook': ['cook'], 'job:chef': ['chef'], 'job:cleaner': ['cleaner'], 'job:teacher': ['teacher'], 'job:mason': ['mason'], 'job:electrician': ['electrician'], 'job:plumber': ['plumber'], 'job:mechanic': ['mechanic'], 'job:tailor': ['tailor'], 'job:hairdresser': ['hairdresser'], 'job:farmer': ['farmer'], 'job:housekeeper': ['housekeeper'], 'job:nanny': ['nanny'], 'job:guard': ['guard'], 'job:welder': ['welder'], 'job:carpenter': ['carpenter'], 'job:pharmacist': ['pharmacist'], 'job:doctor': ['doctor'], 'job:baker': ['baker'], 'job:storekeeper': ['storekeeper'], 'job:dishwasher': ['dishwasher'], 'job:gardener': ['gardener'], 'job:secretary': ['secretary'], 'job:salesperson': ['salesperson'], 'job:barber': ['barber'],
     'field:cleaning': ['african cleaner'], 'field:agriculture-environment': ['african farmer field'], 'field:construction-trades': ['african construction worker'], 'field:education-childcare': ['african teacher classroom'],
@@ -172,10 +180,9 @@ module.exports = function photos({ DATA_DIR, urgent, appendActivity }) {
     'field:tourism-beauty-media': ['african hair salon'], 'field:driving-logistics': ['african driver'], 'field:sales-marketing': ['african sales shop'], 'field:finance': ['african accountant'],
     'field:hospitality': ['african waiter restaurant'], 'field:office-admin': ['african office receptionist'], 'field:corporate': ['business meeting', 'office team', 'african office computer'], 'field:operations': ['african warehouse worker'], 'job:data': ['data entry typing', 'african office computer'], 'job:counterlady': ['african shop counter'], 'job:supervisor': ['team leader', 'supervisor team', 'african manager team'], 'job:cashier': ['cashier', 'supermarket cashier', 'cash register shop']
   };
-  const push = d => urgent.remote('/api/hub/fieldpics', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ map: d.map }) });
-  const uploadsOnly = () => fs.existsSync(path.join(DATA_DIR, 'photos-uploads-only.flag'));
+  let combine = m => m;   // Category photos puts the office's uploads first (set by catphotos.js)
+  const push = d => urgent.remote('/api/hub/fieldpics', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ map: combine(d.map) }) });
   function fillDefaults(p, opt) {
-    if (uploadsOnly()) throw err('Job photos now come only from Category photos (uploaded by the office), not from the internet.', 409);
     opt = opt || {};
     signed(p); if (!boss(p)) throw err('Only IT or Admin can refresh the default photos.', 403);
     if (!key()) throw err('Add the Pixabay key first.', 409);
@@ -185,10 +192,10 @@ module.exports = function photos({ DATA_DIR, urgent, appendActivity }) {
       const d0 = defs(), map = opt.missing ? { ...d0.map } : {}, usedIds = new Set(); let n = 0;
       for (const [k, qs] of E) {
         const badU = new Set(Object.entries(rj(USED, {})).filter(([i]) => d0.ban.includes(i)).map(([, u]) => u));
-        const got = [...new Set([...(d0.pin[k] || []), ...(opt.missing ? (d0.map[k] || []) : [])])].filter(u => !badU.has(u)).slice(0, 8); // IT's photos first; in a top-up, the good ones already there stay
+        const got = [...new Set([...(d0.pin[k] || []), ...(opt.missing && !k.startsWith('job:') ? (d0.map[k] || []) : [])])].filter(u => !badU.has(u)).slice(0, 8); // IT's photos first; in a top-up, the good ones already there stay
         for (const q of qs) {
           if (got.length >= 8) break;
-          let r = { af: [], fo: [] }; try { r = await jobPhotos(p, q.replace(/\bafrican\b/g, ' '), 5, 3, usedIds); } catch (e) { fillState.error = e.message; }
+          let r = { af: [], fo: [] }; try { r = await jobPhotos(p, q.replace(/\bafrican\b/g, ' '), 5, 3, usedIds, k.startsWith('job:') ? k.slice(4) : null); } catch (e) { fillState.error = e.message; }
           for (const h of [...r.af, ...r.fo]) { if (got.length >= 8) break; try { const u = await store(h); usedIds.add(h.id); if (!got.includes(u)) { got.push(u); n++; } } catch (e) { /* next photo */ } }
         }
         if (got.length) map[k] = got;
@@ -227,14 +234,13 @@ module.exports = function photos({ DATA_DIR, urgent, appendActivity }) {
     return { ok: true, urls: d.map[k] };
   }
   // when the photo rules change, the Hub refreshes the default photos once by itself, so nobody has to press the button
-  const RULES = 6;
+  const RULES = 7;   // 7 (Dec 2026): job photos refilled with the strict "exact job in the first two tags" rule
   // photos checked by eye on 26 Nov 2026 and found wrong (ceremonial palace guards, a posing model, a piano, a calculator alone):
   // taken off the website and never chosen again
   const WRONG = ['/api/media/px2n4r5y3h0s1t0q4q0u2a', '/api/media/px6s4b3s5l4x4r142e032f', '/api/media/px6i6s1e1d3w5y4w64336s', '/api/media/px6p145s5t5m505j5h0226', '/api/media/px3y0b2m4m17051s592k73', '/api/media/px3y2z4t4w0r612p4s4e0t', // 30 Nov: building, silhouettes, a lifeguard
     '/api/media/px42476t3t0w1k6l18046a', '/api/media/px2j1m1l4w6x034e5y1918', '/api/media/px413k422e2q373l695r5g', '/api/media/px596w21604m6r4b1c1h59',
     '/api/media/px342c2v5b1o39505f1q5x', '/api/media/px3q2y1m4y3z472r512n5l', '/api/media/px2t5z486c595y2a0y241e', '/api/media/px2u436k0i2n2w5q0o5n4f'];
   function autoRefresh() {
-    if (uploadsOnly()) return false;
     const d = defs(); if (!key() || d.rules === RULES || filling) return false;
     const U = rj(USED, {}), bad = new Set(WRONG);
     for (const id of Object.keys(U)) if (bad.has(U[id]) && !d.ban.includes(id)) d.ban.push(id);
@@ -247,5 +253,5 @@ module.exports = function photos({ DATA_DIR, urgent, appendActivity }) {
     }
     wj(DEF, d); fillDefaults({ name: 'the Hub (automatic, new photo rules)', role: 'it' }); return true;
   }
-  return { status, setKey, search, jobSearch, use, fillDefaults, defaultsList, defaultsRemove, defaultsAdd, autoRefresh, groups: () => DEFAULTS };
+  return { status, setKey, search, jobSearch, use, fillDefaults, defaultsList, defaultsRemove, defaultsAdd, autoRefresh, groups: () => DEFAULTS, fallback: () => defs().map, setCombine: f => { combine = f; }, pushNow: () => push(defs()) };
 };
