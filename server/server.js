@@ -277,6 +277,7 @@ const inquiries = require('./inquiries.js')({ DATA_DIR, broadcast: o => broadcas
 const cvs = require('./cvs.js')({ DATA_DIR, urgent, appendActivity: a => appendActivity(a) });
 const vflow = require('./vflow.js')({ DATA_DIR, urgent, staffOf: () => (loadState().staff || []).filter(x => !x.left), stateOf: () => loadState() || {}, appendActivity: a => appendActivity(a), broadcast: o => broadcast(o), note: (r, t) => office.hubNote(r, t) });
 urgent.setPowerHook(p => vflow.powers(p));
+const appsCycle = require('./apps.js')({ DATA_DIR, urgent, rightsOf: p => vflow.rights(p), appendActivity: a => appendActivity(a), broadcast: o => broadcast(o) });
 const tasking = require('./tasking.js')({ DATA_DIR, staffOf: () => (loadState().staff || []).filter(x => !x.left), appendActivity: a => appendActivity(a), broadcast: o => broadcast(o), note: (r, t) => office.hubNote(r, t) });
 const appStatus = require('./status.js')({ DATA_DIR, urgent, sendSms: (to, t) => inquiries.sendSms(to, t), smsReady: () => inquiries.smsView().ready, appendActivity: a => appendActivity(a) });
 const smart = require('./match.js')({ DATA_DIR, rightsOf: p => vflow.rights(p) });
@@ -602,6 +603,18 @@ const server = http.createServer((req, res) => {
     if (p === '/api/courses/close' && post) return body(2e3, b => courses.remove(me, String(b.id || ''), it));
     if (p === '/api/courses/regs') return run(() => courses.regView(me, it));
     if (p === '/api/courses/reg' && post) return body(2e3, b => courses.setReg(me, b, it));
+    return json(res, 404, { error: 'Not found' });
+  }
+  if (p.startsWith('/api/apps')) {
+    const me = whoFrom(req), q = url.searchParams;
+    const run = fn => Promise.resolve().then(fn).then(r => json(res, 200, r)).catch(e => json(res, e.code >= 400 && e.code < 600 ? e.code : 400, { error: e.message || String(e) }));
+    const body = (n, fn) => readBody(req, n, buf => run(() => fn(JSON.parse(buf.toString() || '{}'))));
+    if (!me) return json(res, 401, { error: 'Sign in first.' });
+    if (p === '/api/apps') return run(() => appsCycle.view(me, { st: q.get('st') || '', q: q.get('q') || '' }));
+    if (p === '/api/apps/status' && post) return body(4e3, b => appsCycle.setStatus(me, b));
+    if (p === '/api/apps/result' && post) return body(4e3, b => appsCycle.setResult(me, b));
+    if (p === '/api/apps/share' && post) return body(2e3, b => appsCycle.share(me, b));
+    if (p === '/api/apps/appeal' && post) return body(4e3, b => appsCycle.answerAppeal(me, b));
     return json(res, 404, { error: 'Not found' });
   }
   if (p.startsWith('/api/tk/')) {
