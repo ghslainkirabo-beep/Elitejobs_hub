@@ -200,7 +200,9 @@ function pinSet(req, b) {
   const pin = String(b.pin || ''); if (!/^\d{6}$/.test(pin)) throw new Error('The PIN is 6 numbers.');
   if (/^(\d)\1{5}$/.test(pin) || '0123456789'.includes(pin) || '9876543210'.includes(pin)) throw new Error('That PIN is too easy to guess. Choose 6 numbers that aren’t a run or all the same.');
   if (pin !== String(b.pin2 || '')) throw new Error('The two PINs are different.');
-  const salt = crypto.randomBytes(16).toString('hex'); all[x.d.uid] = { salt, h: pinHash(pin, salt), t: Date.now(), fails: [] }; savePins(all);
+  const ip = pinGuard(req), other = pinOwner(all, pin);
+  if (other && other !== x.d.uid) { pinMiss(ip, 'a PIN already taken'); throw Object.assign(new Error('That PIN is already taken by someone else. Choose another one.'), { code: 409 }); }
+  const salt = crypto.randomBytes(16).toString('hex'); all[x.d.uid] = { salt, h: pinHash(pin, salt), ix: pinIdx(pin), t: Date.now(), fails: [] }; savePins(all);
   x.d.pinUntil = kigaliMidnight(); saveDevs(x.all);
   const st = loadState(), p = st && st.staff.find(y => y.id === x.d.uid); appendActivity({ t: Date.now(), by: p ? p.name : x.d.uid, uid: x.d.uid, role: p ? p.role : '', text: 'set their sign-in PIN' });
   return { ok: true };
@@ -216,7 +218,7 @@ function pinEnter(req, b) {
     if (P.fails.length >= 5) { P.lock = Date.now() + 15 * 6e4; P.fails = []; office.secEvent(who + ' entered a wrong PIN 5 times. Their sign-in is locked for 15 minutes.', ['admin', 'it']); }
     savePins(all); throw Object.assign(new Error(P.lock > Date.now() ? 'Too many wrong PINs: locked for 15 minutes. Admin can reset your PIN.' : 'Wrong PIN. ' + (5 - P.fails.length) + ' tries left.'), { code: 401 });
   }
-  P.fails = []; delete P.lock; savePins(all); x.d.pinUntil = kigaliMidnight(); x.d.last = Date.now(); saveDevs(x.all);
+  P.fails = []; delete P.lock; if (!P.ix) P.ix = pinIdx(String(b.pin)); savePins(all); x.d.pinUntil = kigaliMidnight(); x.d.last = Date.now(); saveDevs(x.all);
   return { ok: true };
 }
 function pinLock(req) { const x = devOf(req); if (x) { delete x.d.pinUntil; saveDevs(x.all); } return { ok: true }; }
@@ -228,6 +230,36 @@ function pinReset(req, b) {
   appendActivity({ t: Date.now(), by: me ? me.name : 'IT key', uid: me ? me.id : '', role: me ? me.role : 'it', text: 'reset the sign-in PIN of ' + p.name });
   office.secEvent('The sign-in PIN of ' + p.name + ' was reset by ' + (me ? me.name : 'the IT key') + '.', ['admin', 'it']);
   return { ok: true };
+}
+// PIN index: an HMAC of the PIN with a secret kept only on this server, so a PIN can be found (sign in on a new device)
+// and two people can never hold the same PIN. Guessing is slowed the same way everywhere: 5 wrong tries per address in
+// 15 minutes, then a 15-minute stop and an alert to Admin and IT.
+const PIN_SECRET_FILE = path.join(DATA_DIR, 'pin-secret');
+const pinSecret = () => { try { return fs.readFileSync(PIN_SECRET_FILE, 'utf8').trim(); } catch (e) { const k = crypto.randomBytes(32).toString('hex'); fs.writeFileSync(PIN_SECRET_FILE, k, { mode: 0o600 }); return k; } };
+const pinIdx = pin => crypto.createHmac('sha256', pinSecret()).update('pin:' + pin).digest('hex');
+function pinOwner(all, pin) {                                                     // the person holding this PIN, if any
+  const ix = pinIdx(pin);
+  for (const [uid, P] of Object.entries(all)) if (P.ix === ix) return uid;
+  for (const [uid, P] of Object.entries(all)) if (!P.ix && crypto.timingSafeEqual(Buffer.from(pinHash(pin, P.salt), 'hex'), Buffer.from(P.h, 'hex'))) { P.ix = ix; savePins(all); return uid; }
+  return null;
+}
+const pinTries = new Map();
+function pinGuard(req) { const ip = realIp(req), t = pinTries.get(ip); if (t && t.lock > Date.now()) throw Object.assign(new Error('Too many wrong tries from this place. Wait 15 minutes.'), { code: 429 }); return ip; }
+function pinMiss(ip, what) { const t = pinTries.get(ip) || { n: [], lock: 0 }; t.n = t.n.filter(x => Date.now() - x < 15 * 6e4).concat(Date.now());
+  if (t.n.length >= 5) { t.lock = Date.now() + 15 * 6e4; t.n = []; office.secEvent('5 wrong PIN tries (' + what + ') from one place. PIN sign-in from there is stopped for 15 minutes.', ['admin', 'it']); } pinTries.set(ip, t); }
+function pinLogin(req, b) {
+  const ip = pinGuard(req), pin = String(b.pin || ''), role = String(b.role || '');
+  const k = String(req.headers['x-dev-key'] || ''); if (k.length < 16) throw new Error('This browser has no device key. Reload the page.');
+  const st = loadState(), all = pins();
+  const uid = /^\d{6}$/.test(pin) ? pinOwner(all, pin) : null, p = uid && st && st.staff.find(x => x.id === uid && !x.left);
+  if (!p || p.role !== role) { pinMiss(ip, 'sign-in'); throw Object.assign(new Error('The PIN or the position is wrong.'), { code: 401 }); }
+  const P = all[uid]; if ((P.lock || 0) > Date.now()) throw Object.assign(new Error('Your sign-in is locked for a few minutes after wrong PINs. Admin can reset your PIN.'), { code: 423 });
+  const D = devs(), h = hashKey(k), was = D[h];
+  D[h] = { ...(was && was.uid === uid ? was : {}), uid, ok: true, t: (was && was.t) || Date.now(), last: Date.now(), pinUntil: kigaliMidnight(), via: 'pin' }; saveDevs(D);
+  appendActivity({ t: Date.now(), by: p.name, uid: p.id, role: p.role, text: 'signed in on ' + (was && was.uid === uid ? 'their device' : 'a new device') + ' with their PIN' });
+  if (!(was && was.uid === uid)) { office.secEvent(p.name + ' (' + p.dept + ') signed in on a new device with their PIN.', ['admin', 'it']); office.hubNote('u:' + p.id, '🔐 You signed in on a new device with your PIN. If this wasn’t you, tell Admin now so they reset your PIN.'); }
+  pinTries.delete(ip);
+  return { id: p.id, name: p.name, role: p.role };
 }
 const pinStatus = () => { const all = pins(); return Object.fromEntries(Object.entries(all).map(([k, v]) => [k, { set: v.t, locked: (v.lock || 0) > Date.now() }])); };
 // who is calling, by their device — never by a name they typed
@@ -525,6 +557,7 @@ const server = http.createServer((req, res) => {
     if (p === '/api/pin/state') return run(() => pinState(req));
     if (p === '/api/pin/set' && post) return body(1e3, b => pinSet(req, b));
     if (p === '/api/pin/enter' && post) return body(1e3, b => pinEnter(req, b));
+    if (p === '/api/pin/login' && post) return body(1e3, b => pinLogin(req, b));
     if (p === '/api/pin/lock' && post) return run(() => pinLock(req));
     if (p === '/api/pin/reset' && post) return body(1e3, b => pinReset(req, b));
     if (p === '/api/pin/list') return run(() => { const me = whoFrom(req); if (!hasIT(req) && !isRealAdmin(me)) throw Object.assign(new Error('Not allowed'), { code: 403 }); return pinStatus(); });
