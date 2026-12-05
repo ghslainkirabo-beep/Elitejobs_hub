@@ -277,6 +277,7 @@ const inquiries = require('./inquiries.js')({ DATA_DIR, broadcast: o => broadcas
 const cvs = require('./cvs.js')({ DATA_DIR, urgent, appendActivity: a => appendActivity(a) });
 const vflow = require('./vflow.js')({ DATA_DIR, urgent, staffOf: () => (loadState().staff || []).filter(x => !x.left), stateOf: () => loadState() || {}, appendActivity: a => appendActivity(a), broadcast: o => broadcast(o), note: (r, t) => office.hubNote(r, t) });
 urgent.setPowerHook(p => vflow.powers(p));
+const tasking = require('./tasking.js')({ DATA_DIR, staffOf: () => (loadState().staff || []).filter(x => !x.left), appendActivity: a => appendActivity(a), broadcast: o => broadcast(o), note: (r, t) => office.hubNote(r, t) });
 const appStatus = require('./status.js')({ DATA_DIR, urgent, sendSms: (to, t) => inquiries.sendSms(to, t), smsReady: () => inquiries.smsView().ready, appendActivity: a => appendActivity(a) });
 const smart = require('./match.js')({ DATA_DIR, rightsOf: p => vflow.rights(p) });
 const members = require('./members.js')({ DATA_DIR, urgent, rightsOf: p => vflow.rights(p), appendActivity: a => appendActivity(a), broadcast: o => broadcast(o), readState: () => loadState() });
@@ -601,6 +602,31 @@ const server = http.createServer((req, res) => {
     if (p === '/api/courses/close' && post) return body(2e3, b => courses.remove(me, String(b.id || ''), it));
     if (p === '/api/courses/regs') return run(() => courses.regView(me, it));
     if (p === '/api/courses/reg' && post) return body(2e3, b => courses.setReg(me, b, it));
+    return json(res, 404, { error: 'Not found' });
+  }
+  if (p.startsWith('/api/tk/')) {
+    const me = whoFrom(req), q = url.searchParams;
+    const run = fn => Promise.resolve().then(fn).then(r => json(res, 200, r)).catch(e => json(res, e.code >= 400 && e.code < 600 ? e.code : 400, { error: e.message || String(e) }));
+    const body = (n, fn) => readBody(req, n, buf => run(() => fn(JSON.parse(buf.toString() || '{}'))));
+    if (!me) return json(res, 401, { error: 'Sign in first.' });
+    if (p === '/api/tk/me') return run(() => tasking.me(me));
+    if (p === '/api/tk/access') return run(() => tasking.access(me));
+    if (p === '/api/tk/grant' && post) return body(2e3, b => tasking.grant(me, b));
+    if (p === '/api/tk/create' && post) return body(7e7, b => tasking.create(me, b));
+    if (p === '/api/tk/accept' && post) return body(2e3, b => tasking.accept(me, String(b.id || '')));
+    if (p === '/api/tk/report' && post) return body(1.2e7, b => tasking.report(me, b));
+    if (p === '/api/tk/proof' && post) return body(1.2e7, b => tasking.proof(me, b));
+    if (p === '/api/tk/call' && post) return body(2e3, b => tasking.call(me, b));
+    if (p === '/api/tk/int/start' && post) return body(2e3, b => tasking.intStart(me, b));
+    if (p === '/api/tk/int/add' && post) return body(4e3, b => tasking.intAdd(me, b));
+    if (p === '/api/tk/int/mark' && post) return body(4e3, b => tasking.intMark(me, b));
+    if (p === '/api/tk/int/remove' && post) return body(2e3, b => tasking.intRemove(me, b));
+    if (p === '/api/tk/int/finish' && post) return body(2e3, b => tasking.intFinish(me, String(b.id || '')));
+    if (p === '/api/tk/int/rewind' && post) return body(2e3, b => tasking.intRewind(me, String(b.id || '')));
+    if (p === '/api/tk/submit' && post) return body(2e3, b => tasking.submit(me, String(b.id || '')));
+    if (p === '/api/tk/ask' && post) return body(2e3, b => tasking.ask(me, String(b.id || '')));
+    if (p === '/api/tk/cancel' && post) return body(2e3, b => tasking.cancel(me, String(b.id || '')));
+    if (p === '/api/tk/file') { try { const f = tasking.file(me, q.get('id') || '', q.get('k') || ''); return fs.readFile(f.path, (e, d) => e ? send(res, 404, '') : (res.writeHead(200, { 'Content-Type': f.type, 'Cache-Control': 'private, no-store', 'Content-Disposition': 'inline; filename="' + String(f.name).replace(/[^\w.\- ]/g, '_') + '"', 'X-Content-Type-Options': 'nosniff' }), res.end(d))); } catch (e) { return json(res, e.code || 400, { error: e.message }); } }
     return json(res, 404, { error: 'Not found' });
   }
   if (p.startsWith('/api/photos/')) {
