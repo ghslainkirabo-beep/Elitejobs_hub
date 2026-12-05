@@ -179,10 +179,62 @@ function bindDevice(p, key, s) {
   if (cur && cur.uid !== p.id) office.secEvent('A device that belonged to ' + (((s.staff.find(y => y.id === cur.uid)) || {}).name || cur.uid) + ' was used to sign in as ' + p.name + '.', ['admin', 'it']);
   return ok ? 'trusted' : 'waiting';
 }
+// ---- personal PIN (boss, Dec 2026: "secured login"): each colleague sets a 6-digit PIN once; every device must be
+// unlocked with it each day. Five wrong PINs lock that person for 15 minutes and tell Admin and IT. Only Admin (or the
+// IT key) can reset a PIN; the person then sets a new one. The PIN is never stored, only a slow salted hash.
+const PIN_FILE = path.join(DATA_DIR, 'pins.json');
+const pins = () => { try { return JSON.parse(fs.readFileSync(PIN_FILE, 'utf8')); } catch (e) { return {}; } };
+const savePins = v => { fs.writeFileSync(PIN_FILE + '.tmp', JSON.stringify(v)); fs.renameSync(PIN_FILE + '.tmp', PIN_FILE); };
+const pinHash = (pin, salt) => crypto.scryptSync(String(pin), salt, 32).toString('hex');
+const kigaliMidnight = () => { const D = 864e5, K = 72e5; return Math.floor((Date.now() + K) / D) * D - K + D; };
+function devOf(req) { const k = String(req.headers['x-dev-key'] || ''); if (!k) return null; const all = devs(), h = hashKey(k), d = all[h]; return d && d.ok ? { all, h, d } : null; }
+function pinState(req) {
+  const x = devOf(req); if (!x) return { need: 'device' };
+  const P = pins()[x.d.uid]; if (!P) return { need: 'set' };
+  if ((P.lock || 0) > Date.now()) return { need: 'locked', until: P.lock };
+  return (x.d.pinUntil || 0) > Date.now() ? { need: 'ok' } : { need: 'enter' };
+}
+function pinSet(req, b) {
+  const x = devOf(req); if (!x) throw Object.assign(new Error('This device isn’t trusted for you yet. Ask Admin to approve it.'), { code: 403 });
+  const all = pins(); if (all[x.d.uid]) throw Object.assign(new Error('You already have a PIN. Enter it, or ask Admin to reset it.'), { code: 409 });
+  const pin = String(b.pin || ''); if (!/^\d{6}$/.test(pin)) throw new Error('The PIN is 6 numbers.');
+  if (/^(\d)\1{5}$/.test(pin) || '0123456789'.includes(pin) || '9876543210'.includes(pin)) throw new Error('That PIN is too easy to guess. Choose 6 numbers that aren’t a run or all the same.');
+  if (pin !== String(b.pin2 || '')) throw new Error('The two PINs are different.');
+  const salt = crypto.randomBytes(16).toString('hex'); all[x.d.uid] = { salt, h: pinHash(pin, salt), t: Date.now(), fails: [] }; savePins(all);
+  x.d.pinUntil = kigaliMidnight(); saveDevs(x.all);
+  const st = loadState(), p = st && st.staff.find(y => y.id === x.d.uid); appendActivity({ t: Date.now(), by: p ? p.name : x.d.uid, uid: x.d.uid, role: p ? p.role : '', text: 'set their sign-in PIN' });
+  return { ok: true };
+}
+function pinEnter(req, b) {
+  const x = devOf(req); if (!x) throw Object.assign(new Error('This device isn’t trusted for you yet. Ask Admin to approve it.'), { code: 403 });
+  const all = pins(), P = all[x.d.uid]; if (!P) throw Object.assign(new Error('Set your PIN first.'), { code: 409 });
+  if ((P.lock || 0) > Date.now()) throw Object.assign(new Error('Too many wrong PINs. Try again at ' + new Date(P.lock + 72e5).toISOString().slice(11, 16) + ', or ask Admin to reset your PIN.'), { code: 423 });
+  const ok = crypto.timingSafeEqual(Buffer.from(pinHash(String(b.pin || ''), P.salt), 'hex'), Buffer.from(P.h, 'hex'));
+  const st = loadState(), p = st && st.staff.find(y => y.id === x.d.uid), who = p ? p.name : x.d.uid;
+  if (!ok) {
+    P.fails = (P.fails || []).filter(t => Date.now() - t < 15 * 6e4).concat(Date.now());
+    if (P.fails.length >= 5) { P.lock = Date.now() + 15 * 6e4; P.fails = []; office.secEvent(who + ' entered a wrong PIN 5 times. Their sign-in is locked for 15 minutes.', ['admin', 'it']); }
+    savePins(all); throw Object.assign(new Error(P.lock > Date.now() ? 'Too many wrong PINs: locked for 15 minutes. Admin can reset your PIN.' : 'Wrong PIN. ' + (5 - P.fails.length) + ' tries left.'), { code: 401 });
+  }
+  P.fails = []; delete P.lock; savePins(all); x.d.pinUntil = kigaliMidnight(); x.d.last = Date.now(); saveDevs(x.all);
+  return { ok: true };
+}
+function pinLock(req) { const x = devOf(req); if (x) { delete x.d.pinUntil; saveDevs(x.all); } return { ok: true }; }
+function pinReset(req, b) {
+  const me = whoFrom(req), it = hasIT(req);
+  if (!it && !isRealAdmin(me)) throw Object.assign(new Error('Only Admin or IT Support can reset a PIN.'), { code: 403 });
+  const uid = String(b.uid || ''), all = pins(); const st = loadState(), p = st && st.staff.find(y => y.id === uid); if (!p) throw Object.assign(new Error('That person isn’t in the Hub.'), { code: 404 });
+  delete all[uid]; savePins(all); const D = devs(); Object.values(D).forEach(d => { if (d.uid === uid) delete d.pinUntil; }); saveDevs(D);
+  appendActivity({ t: Date.now(), by: me ? me.name : 'IT key', uid: me ? me.id : '', role: me ? me.role : 'it', text: 'reset the sign-in PIN of ' + p.name });
+  office.secEvent('The sign-in PIN of ' + p.name + ' was reset by ' + (me ? me.name : 'the IT key') + '.', ['admin', 'it']);
+  return { ok: true };
+}
+const pinStatus = () => { const all = pins(); return Object.fromEntries(Object.entries(all).map(([k, v]) => [k, { set: v.t, locked: (v.lock || 0) > Date.now() }])); };
 // who is calling, by their device — never by a name they typed
 function whoFrom(req) {
   const k = String(req.headers['x-dev-key'] || ''); if (!k) return null;
   const d = devs()[hashKey(k)]; if (!d || !d.ok) return null;
+  if (pins()[d.uid] && !((d.pinUntil || 0) > Date.now())) return null;   // a person with a PIN must unlock this device today
   const s = loadState(); return (s && s.staff.find(x => x.id === d.uid)) || null;
 }
 const isRealAdmin = p => !!p && p.role === 'admin' && !p.name.includes('@');
@@ -466,6 +518,17 @@ const server = http.createServer((req, res) => {
     try { json(res, 200, register(b.name, b.role, b.dev, b.ep, b.fresh === true)); } catch (e) { json(res, e.code === 'ROLE_TAKEN' || e.code === 'REHUB' ? 409 : 400, { error: e.message, code: e.code || null }); }
   });
 
+  if (p.startsWith('/api/pin/')) {
+    const run = fn => Promise.resolve().then(fn).then(r => json(res, 200, r)).catch(e => json(res, e.code >= 400 && e.code < 600 ? e.code : 400, { error: e.message || String(e) }));
+    const body = (n, fn) => readBody(req, n, buf => run(() => fn(JSON.parse(buf.toString() || '{}'))));
+    if (p === '/api/pin/state') return run(() => pinState(req));
+    if (p === '/api/pin/set' && post) return body(1e3, b => pinSet(req, b));
+    if (p === '/api/pin/enter' && post) return body(1e3, b => pinEnter(req, b));
+    if (p === '/api/pin/lock' && post) return run(() => pinLock(req));
+    if (p === '/api/pin/reset' && post) return body(1e3, b => pinReset(req, b));
+    if (p === '/api/pin/list') return run(() => { const me = whoFrom(req); if (!hasIT(req) && !isRealAdmin(me)) throw Object.assign(new Error('Not allowed'), { code: 403 }); return pinStatus(); });
+    return json(res, 404, { error: 'Not found' });
+  }
   // ---- regular jobs on the website (identity = trusted device; permission = Admin's Publish grant) ----
   if (p.startsWith('/api/webjobs')) {
     const me = whoFrom(req);
