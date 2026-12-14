@@ -42,7 +42,7 @@ module.exports = function (deps) {
     if (!hasOffice(req)) fail('The office passcode is needed.', 401);
     if (String(req.headers['x-staff-pass'] || '') !== OFFICE_KEY) fail('Enter the Staff page passcode.', 401);
     const me = whoFrom(req);
-    if (!me) fail('Sign in first.', 401);
+    if (!me) fail('This device isn’t linked to your account right now. On the Hub PC: close and open the Hub once. Anywhere else: sign in with your email and password (it approves the device at once), or ask Admin to approve this device in the Staff page → Registered devices.', 401);
     const s = loadState() || {};
     const granted = ((s.grants || {})[me.id] || []).includes('staffpage');
     if (!(isRealAdmin(me) || me.builtin || granted)) fail('The Staff page isn’t granted to you. Ask Admin.', 403);

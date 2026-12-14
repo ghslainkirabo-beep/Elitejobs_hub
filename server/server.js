@@ -272,10 +272,25 @@ const pinStatus = () => { const all = pins(); return Object.fromEntries(Object.e
 // who is calling, by their device — never by a name they typed
 function whoFrom(req) {
   const k = String(req.headers['x-dev-key'] || ''); if (!k) return null;
-  const d = devs()[hashKey(k)]; if (!d || !d.ok || d.sus) return null;
-  const s = loadState(); const p = s && s.staff.find(x => x.id === d.uid);
-  if (!p || p.left || p.on === false) return null;   // removed or suspended people are nobody on this device
-  return p;
+  const h = hashKey(k), all = devs(), d = all[h];
+  const s = loadState(); if (!s) return null;
+  const live = id => { const p = (s.staff || []).find(x => x.id === id); return p && !p.left && p.on !== false ? p : null; };
+  if (d && d.ok && !d.sus) { const p = live(d.uid); if (p) return p; }
+  // The Hub PC is the office itself — it already holds the local keys, so it can never be
+  // locked out of itself: if its device binding went stale (the person was removed) or the
+  // device is waiting/suspended on this machine, re-bind it to who the screen is signed in as.
+  const meId = String(req.headers['x-me-id'] || '');
+  if (isLocal(req) && /^[A-Za-z0-9-]{3,24}$/.test(meId)) {
+    const p = live(meId);
+    if (p && (!d || d.uid !== p.id || !d.ok || d.sus)) {
+      all[h] = { uid: p.id, ok: true, t: (d && d.t) || Date.now(), last: Date.now(), via: 'hub-pc' };
+      saveDevs(all);
+      office.secEvent('This Hub PC re-bound its device to ' + p.name + ' (' + p.id + ').', ['admin', 'it']);
+      return p;
+    }
+  }
+  if (!d || !d.ok || d.sus) return null;
+  return live(d.uid);
 }
 const isRealAdmin = p => !!p && p.role === 'admin' && !p.name.includes('@');
 function deviceList(admin, it) {
