@@ -75,6 +75,22 @@ const read=()=>JSON.parse(fs.readFileSync(path.join(D,'data.json'),'utf8'));
   assert.equal((await call('/api/staff/suspend',{id:itRec.id,on:false},dAd,OK)).s,403);
   assert.equal((await call('/api/staff/delete',{id:itRec.id},dAd,OK)).s,403);
   assert.equal((await call('/api/staff/lock',{},dAd,OK)).s,403,'only the built-in member may lock');
+  // a lost password can be re-issued: old stops working, new works, active 24h
+  const npw=(await call('/api/staff/newpw',{id:itRec.id},dAd,OK));
+  assert.equal(npw.s,403,'only the built-in member may re-issue their own password');
+  // re-issue for a member: re-add Christine first? she was deleted — use a fresh member
+  const add2=(await call('/api/staff/add',{name:'Krizzo',role:'sm',email:'kriz@elitejobs.rw'},dAd,OK));
+  assert.equal(add2.s,200);
+  const l0=await call('/api/auth/login',{email:'kriz@elitejobs.rw',pass:add2.j.password,dev:dk()});
+  assert.equal(l0.s,200,'first password works');
+  const npw2=(await call('/api/staff/newpw',{id:add2.j.id},dAd,OK));
+  assert.equal(npw2.s,200,'new password issued '+JSON.stringify(npw2.j));
+  assert.ok(npw2.j.password&&npw2.j.password!==add2.j.password);
+  assert.equal((await call('/api/auth/login',{email:'kriz@elitejobs.rw',pass:add2.j.password,dev:dk()})).s,401,'old password stopped working');
+  const l1b=await call('/api/auth/login',{email:'kriz@elitejobs.rw',pass:npw2.j.password,dev:dk()});
+  assert.equal(l1b.s,200,'new password works');
+  assert.ok(read().staff.find(x=>x.id===add2.j.id).pwAct>Date.now(),'re-issue activates 24 hours');
+  assert.equal((await call('/api/staff/delete',{id:add2.j.id},dAd,OK)).s,200);
   // delete: removed from the list, devices wiped, kick queued
   assert.equal((await call('/api/staff/delete',{id:add.j.id},dAd,OK)).s,200);
   const list2=(await call('/api/staff/list',undefined,dAd,OK)).j;

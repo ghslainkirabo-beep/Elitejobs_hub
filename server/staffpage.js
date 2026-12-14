@@ -193,6 +193,22 @@ module.exports = function (deps) {
     return { ok: true };
   }
 
+  function newpw(b, req) {
+    const me = whoFrom(req); const s = loadState();
+    const p = find(s, b.id); if (!p) fail('That member isn’t in the list.', 404);
+    if (p.builtin && me.id !== p.id) fail('That member is built into the system.', 403);
+    if (!p.pw) fail('No password yet — set their email first with Update.');
+    const now = Date.now();
+    const salt = crypto.randomBytes(16).toString('hex');
+    const pw = genPw();
+    p.pw = { salt, h: pwHash(pw, salt), t: now };
+    p.pwAct = now + DAY; p._u = now;
+    commit(s);
+    appendActivity({ t: now, by: me.name, uid: me.id, role: me.role, text: 'issued a new password for ' + p.name + ' (' + p.id + ')' });
+    secEvent('A new password was issued for ' + p.name + ' (' + p.id + ') by ' + me.name + '.', ['admin', 'it']);
+    return { ok: true, password: pw };
+  }
+
   function lock(b, req) {
     const me = whoFrom(req); const s = loadState();
     if (!me.builtin) fail('Only the built-in member can use this.', 403);
@@ -274,5 +290,5 @@ module.exports = function (deps) {
   }
   setInterval(tick, 10000).unref();
 
-  return { sweep, gate, list, add, update, remove, suspend, relife, device, lock, login, grantsGet, grantsSet, onHello };
+  return { sweep, gate, list, add, update, remove, suspend, relife, device, newpw, lock, login, grantsGet, grantsSet, onHello };
 };

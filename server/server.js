@@ -1007,6 +1007,7 @@ const server = http.createServer((req, res) => {
     if (p === '/api/staff/delete' && post) return body(1e4, b => { staffpage.gate(req); return staffpage.remove(b, req); });
     if (p === '/api/staff/suspend' && post) return body(1e4, b => { staffpage.gate(req); return staffpage.suspend(b, req); });
     if (p === '/api/staff/relife' && post) return body(1e4, b => { staffpage.gate(req); return staffpage.relife(b, req); });
+    if (p === '/api/staff/newpw' && post) return body(1e4, b => { staffpage.gate(req); return staffpage.newpw(b, req); });
     if (p === '/api/staff/device' && post) return body(1e4, b => { staffpage.gate(req); return staffpage.device(b, req); });
     if (p === '/api/staff/lock' && post) return body(1e4, b => { staffpage.gate(req); return staffpage.lock(b, req); });
     if (p === '/api/grants/list' && req.method === 'GET') return gate(() => staffpage.grantsGet());
