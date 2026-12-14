@@ -62,7 +62,7 @@ const hasIT = req => req.headers['x-it-key'] === IT_KEY;
 
 // ---- state + safe merging ---------------------------------------------------
 const POSITIONS = { admin: 'Admin', it: 'IT Support', hr: 'HR Manager', ops: 'Operations', int: 'Interview Officer', front: 'Front Desk', rec: 'Receptionist', cc: 'Call Center', sm: 'Social Media Manager', rcm: 'Recruiting Manager', recr: 'Recruitment Officer', abr: 'Abroad Placement Officer', cro: 'Client Relations Officer', salesm: 'Sales Manager', sales: 'Sales Officer', mktm: 'Marketing Manager', mkt: 'Marketing Officer', fin: 'Finance Manager', acct: 'Accountant', cash: 'Cashier', trn: 'Training & CV Coach', legal: 'Legal & Compliance Officer', asst: 'Office Assistant' };
-function blankState() { return { n: 200, virgin: true, empSeq: 0, staff: [], tickets: [], calls: [], cands: [], ints: [], leaves: [], visitors: [], rooms: [], svc: [], msgs: [], notifs: [], log: [], disabled: {} }; }
+function blankState() { return { n: 200, virgin: true, empSeq: 0, staff: [], tickets: [], calls: [], cands: [], ints: [], leaves: [], visitors: [], rooms: [], svc: [], msgs: [], notifs: [], log: [], grants: {}, relogins: [], disabled: {} }; }
 let STATE = null;
 function loadState() {
   if (STATE) return STATE;
@@ -106,6 +106,7 @@ function mergeState(cur, inc, it) {
   out.virgin = true;
   out.sec = cur.sec || [];
   out.rehubEp = cur.rehubEp || 0; out.adminReserved = cur.adminReserved || null; // only Rehub changes these
+  out.grants = cur.grants || {}; out.relogins = cur.relogins || []; // server-only: clients never write these
   // Only IT Support (with the IT key) can pause positions or post notices.
   if (!it) { out.disabled = cur.disabled || {}; out.update = cur.update || null; }
   out.rev = (cur.rev || 0) + 1;
@@ -124,7 +125,7 @@ function register(name, role, devKey, ep, fresh) {
   // After Rehub, the Admin position waits for the person who held it.
   if (role === 'admin' && !clean.includes('@') && s.adminReserved && !realHolder(s, 'admin') && s.adminReserved.toLowerCase() !== clean.toLowerCase()) {
     office.secEvent('Someone tried to sign in as “' + clean + '” in Admin, which is kept for ' + s.adminReserved + ' after the Rehub. It was refused.', ['admin', 'it']);
-    throw Object.assign(new Error('Admin is kept for ' + s.adminReserved + '. If you also work in Admin, sign in with @ in your name, like @' + clean.split(' ')[0] + '.'), { code: 'ROLE_TAKEN' });
+    throw Object.assign(new Error('Admin is kept for ' + s.adminReserved + '. Ask Admin in the Staff page.'), { code: 'ROLE_TAKEN' });
   }
   // Only ONE real Admin and ONE real IT Support. Anyone else in those positions must put
   // @ in their name (e.g. "@Jean"): they are then a separate, lesser account — never the real one.
@@ -132,15 +133,21 @@ function register(name, role, devKey, ep, fresh) {
     const real = realHolder(s, role);
     if (real && real.name.toLowerCase() !== clean.toLowerCase()) {
       office.secEvent('Someone tried to sign in as “' + clean + '” in ' + POSITIONS[role] + ', which already belongs to ' + real.name + '. It was refused.', ['admin', 'it']);
-      throw Object.assign(new Error(POSITIONS[role] + ' already belongs to ' + real.name + '. There is only one ' + POSITIONS[role] + '. If you also work in ' + POSITIONS[role] + ', sign in again with @ in your name, like @' + clean.split(' ')[0] + '.'), { code: 'ROLE_TAKEN' });
+      throw Object.assign(new Error(POSITIONS[role] + ' already belongs to ' + real.name + '. There is only one ' + POSITIONS[role] + '. Ask Admin to add people in the Staff page.'), { code: 'ROLE_TAKEN' });
     }
   }
   let p = s.staff.find(x => x.name.toLowerCase() === clean.toLowerCase() && x.role === role);
+  if (!p) { const by = s.staff.filter(x => !x.left && x.name.toLowerCase() === clean.toLowerCase()); if (by.length === 1) p = by[0]; } // Admin changed their position: same person, new seat
+  if (p && p.left) throw new Error('This account was removed from the Hub. Ask Admin.');
+  if (p && p.email) throw Object.assign(new Error('This account signs in with email and password now.'), { code: 'MIGRATED' });
+  if (p && p.on === false) throw new Error('Your access is suspended. Ask Admin to enable it again.');
+  if (p && p.role !== role) { p.role = role; p.dept = p.builtin ? 'IT Support' : (role === 'it' ? 'IT Assistant' : POSITIONS[role]); }
   const now = Date.now();
   if (!p) {
     s.empSeq = (s.empSeq || 0) + 1;
-    p = { id: 'ELR-' + String(s.empSeq).padStart(4, '0'), name: clean, role, dept: POSITIONS[role], joined: now, last: now, on: true, _u: now };
+    p = { id: 'ELR-' + String(s.empSeq).padStart(4, '0'), name: clean, role, dept: role === 'it' ? ((realHolder(s, 'it') || clean.includes('@')) ? 'IT Assistant' : 'IT Support') : POSITIONS[role], joined: now, last: now, on: true, _u: now };
     s.staff.push(p);
+    if (role === 'it' && !s.staff.some(x => x.builtin) && realHolder(s, 'it') === p) p.builtin = true; // the one and only IT Support
     if (role === 'admin' && s.adminReserved && s.adminReserved.toLowerCase() === clean.toLowerCase()) delete s.adminReserved;
     s.log = [{ t: now, by: clean, uid: p.id, role, text: 'joined the system as ' + POSITIONS[role] + ' (' + p.id + ')' }].concat(s.log || []);
     fs.appendFileSync(ACTIVITY, JSON.stringify(s.log[0]) + '\n');
@@ -265,9 +272,10 @@ const pinStatus = () => { const all = pins(); return Object.fromEntries(Object.e
 // who is calling, by their device — never by a name they typed
 function whoFrom(req) {
   const k = String(req.headers['x-dev-key'] || ''); if (!k) return null;
-  const d = devs()[hashKey(k)]; if (!d || !d.ok) return null;
-  if (pins()[d.uid] && !((d.pinUntil || 0) > Date.now())) return null;   // a person with a PIN must unlock this device today
-  const s = loadState(); return (s && s.staff.find(x => x.id === d.uid)) || null;
+  const d = devs()[hashKey(k)]; if (!d || !d.ok || d.sus) return null;
+  const s = loadState(); const p = s && s.staff.find(x => x.id === d.uid);
+  if (!p || p.left || p.on === false) return null;   // removed or suspended people are nobody on this device
+  return p;
 }
 const isRealAdmin = p => !!p && p.role === 'admin' && !p.name.includes('@');
 function deviceList(admin, it) {
@@ -372,6 +380,8 @@ const subs = require('./subs.js')({ DATA_DIR, urgent, appendActivity: a => appen
 const clients = require('./clients.js')({ DATA_DIR, subsMoney: m => subs.monthMoney(m), rightsOf: p => vflow.rights(p), appendActivity: a => appendActivity(a), broadcast: o => broadcast(o) });
 const reminders = require('./reminders.js')({ DATA_DIR, urgent, inquiries, appendActivity: a => appendActivity(a), broadcast: o => broadcast(o) });
 const webjobs = require('./webjobs.js')({ DATA_DIR, appendActivity: a => appendActivity(a), broadcast: o => broadcast(o), need: (p, w) => urgent.need(p, w) });
+const staffpage = require('./staffpage.js')({ loadState, commit, appendActivity, secEvent: (t, w) => office.secEvent(t, w), devs, saveDevs, hashKey, realIp, hasOffice, OFFICE_KEY, POSITIONS, realHolder, isRealAdmin, whoFrom, sendTo });
+setTimeout(() => { try { staffpage.sweep(); } catch (e) { console.error('Staff sweep:', e.message); } }, 0); // after the whole server has loaded
 
 // ---- sign-in anomaly alerts ----
 const fails = new Map();
@@ -445,6 +455,7 @@ setTimeout(() => checkSource(false).catch(() => {}), 20000);
 
 // ---- small helpers ----------------------------------------------------------------
 function broadcast(obj) { const m = JSON.stringify(obj); wss.clients.forEach(c => { if (c.readyState === 1 && c.authed) c.send(m); }); }
+function sendTo(uid, obj) { let n = 0; const m = JSON.stringify(obj); wss.clients.forEach(c => { if (c.readyState === 1 && c.authed && c.uid === uid) { try { c.send(m); n++; } catch (e) {} } }); return n; }
 function readBody(req, limit, cb) {
   const chunks = []; let size = 0, dead = false;
   req.on('data', c => { size += c.length; if (size > limit) { dead = true; req.destroy(); } else chunks.push(c); });
@@ -552,16 +563,10 @@ const server = http.createServer((req, res) => {
   });
 
   if (p.startsWith('/api/pin/')) {
-    const run = fn => Promise.resolve().then(fn).then(r => json(res, 200, r)).catch(e => json(res, e.code >= 400 && e.code < 600 ? e.code : 400, { error: e.message || String(e) }));
-    const body = (n, fn) => readBody(req, n, buf => run(() => fn(JSON.parse(buf.toString() || '{}'))));
-    if (p === '/api/pin/state') return run(() => pinState(req));
-    if (p === '/api/pin/set' && post) return body(1e3, b => pinSet(req, b));
-    if (p === '/api/pin/enter' && post) return body(1e3, b => pinEnter(req, b));
-    if (p === '/api/pin/login' && post) return body(1e3, b => pinLogin(req, b));
-    if (p === '/api/pin/lock' && post) return run(() => pinLock(req));
-    if (p === '/api/pin/reset' && post) return body(1e3, b => pinReset(req, b));
-    if (p === '/api/pin/list') return run(() => { const me = whoFrom(req); if (!hasIT(req) && !isRealAdmin(me)) throw Object.assign(new Error('Not allowed'), { code: 403 }); return pinStatus(); });
-    return json(res, 404, { error: 'Not found' });
+    // The personal PIN system was replaced by email + password (Staff page).
+    if (p === '/api/pin/state') return json(res, 200, { need: 'ok' });
+    if (p === '/api/pin/lock' && post) return json(res, 200, { ok: true });
+    return json(res, 410, { error: 'PIN sign-in has been replaced by email and password.' });
   }
   // ---- regular jobs on the website (identity = trusted device; permission = Admin's Publish grant) ----
   if (p.startsWith('/api/webjobs')) {
@@ -922,9 +927,7 @@ const server = http.createServer((req, res) => {
   // ---- IT only: AI settings, update source, THE HUB UPDATE ----
   if (p.startsWith('/api/it/') && !hasIT(req)) return send(res, 401, 'IT key required');
   if (p === '/api/it/office-passcode' && !post) return json(res, 200, { code: OFFICE_KEY, url: CLOUD ? (process.env.HUB_PUBLIC_URL || 'https://hub.elitejobsrwanda.com') : '' });
-  if (p === '/api/it/rehub' && !post) { try { return json(res, 200, rehubView(rehubWho(req))); } catch (e) { return json(res, e.status || 400, { error: e.message }); } }
-  if (p === '/api/it/rehub' && post) return jsonBody(req, res, 1e4, b => rehubRun(rehubWho(req), b));
-  if (p === '/api/it/rehub/restore' && post) return jsonBody(req, res, 1e4, b => rehubRestore(rehubWho(req), String(b.id || '')));
+  if (p.startsWith('/api/it/rehub')) return json(res, 410, { error: 'Rehub has been retired — its backup files stay on disk.' });
   if (p === '/api/it/ai' && post) return jsonBody(req, res, 1e5, b => ai.settings(b));
   if (p === '/api/it/ai/test' && post) return jsonBody(req, res, 1e4, () => ai.triage({ text: 'Test: the office printer is not printing.', kind: 'ticket' }).then(r => ({ ok: true, sample: r })));
   if (p === '/api/it/workbench' && post) return jsonBody(req, res, 2e5, b => ai.workbench({ mode: b.mode, history: b.history, message: b.message, systemContext: b.withCode ? activeHtml() : null }).then(t => ({ text: t })));
@@ -993,6 +996,26 @@ const server = http.createServer((req, res) => {
     out.on('error', e => send(res, 500, e.message));
     return;
   }
+  // ---- Staff page: email + password members, devices, grants (office passcode re-typed) ----
+  if (p.startsWith('/api/staff/') || p.startsWith('/api/grants/')) {
+    const run = fn => Promise.resolve().then(fn).then(r => json(res, 200, r)).catch(e => json(res, (e.code >= 400 && e.code < 600) ? e.code : 400, { error: e.message || String(e) }));
+    const body = (n, fn) => readBody(req, n, buf => run(() => fn(JSON.parse(buf.toString() || '{}'))));
+    const gate = fn => run(() => { staffpage.gate(req); return fn(); });
+    if (p === '/api/staff/list' && req.method === 'GET') return gate(() => staffpage.list());
+    if (p === '/api/staff/add' && post) return body(1e4, b => { staffpage.gate(req); return staffpage.add(b, req); });
+    if (p === '/api/staff/update' && post) return body(1e4, b => { staffpage.gate(req); return staffpage.update(b, req); });
+    if (p === '/api/staff/delete' && post) return body(1e4, b => { staffpage.gate(req); return staffpage.remove(b, req); });
+    if (p === '/api/staff/suspend' && post) return body(1e4, b => { staffpage.gate(req); return staffpage.suspend(b, req); });
+    if (p === '/api/staff/relife' && post) return body(1e4, b => { staffpage.gate(req); return staffpage.relife(b, req); });
+    if (p === '/api/staff/device' && post) return body(1e4, b => { staffpage.gate(req); return staffpage.device(b, req); });
+    if (p === '/api/staff/lock' && post) return body(1e4, b => { staffpage.gate(req); return staffpage.lock(b, req); });
+    if (p === '/api/grants/list' && req.method === 'GET') return gate(() => staffpage.grantsGet());
+    if (p === '/api/grants/set' && post) return body(1e4, b => { staffpage.gate(req); return staffpage.grantsSet(b, req); });
+  }
+  if (p === '/api/auth/login' && post) {
+    const run = fn => Promise.resolve().then(fn).then(r => json(res, 200, r)).catch(e => json(res, (e.code >= 400 && e.code < 600) ? e.code : 400, { error: e.message || String(e) }));
+    return readBody(req, 1e4, buf => { let b; try { b = JSON.parse(buf.toString() || '{}'); } catch (e) { return json(res, 400, { error: 'Bad request.' }); } return run(() => staffpage.login(b, req)); });
+  }
   if (p.startsWith('/api/')) return send(res, 404, 'unknown');
 
   // ---- the IT safety page: always the built-in copy, so a bad update can't break it ----
@@ -1042,7 +1065,7 @@ wss.on('connection', (ws, req) => {
   ws.send(JSON.stringify({ type: 'presence', online: [...onlineIds()] }));
   ws.on('message', raw => {
     let m; try { m = JSON.parse(String(raw)); } catch (e) { return; }
-    if (m.type === 'hello' && typeof m.uid === 'string') { ws.uid = m.uid.slice(0, 20); lastPresence = ''; pushPresence(); }
+    if (m.type === 'hello' && typeof m.uid === 'string') { ws.uid = m.uid.slice(0, 20); lastPresence = ''; pushPresence(); try { staffpage.onHello(ws.uid, ws); } catch (e) {} }
   });
   ws.on('close', () => {
     if (ws.uid && !onlineIds().has(ws.uid)) {
