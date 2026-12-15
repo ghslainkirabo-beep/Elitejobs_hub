@@ -113,6 +113,10 @@ const read=()=>JSON.parse(fs.readFileSync(path.join(D,'data.json'),'utf8'));
   assert.equal(rs.s,200,'owner resume '+JSON.stringify(rs.j));
   assert.equal(rs.j.id,itRec.id,'resume returns the built-in member');
   assert.ok(!read().relogins.some(r=>r.uid===itRec.id),'pending update kick for the owner is dropped');
+  // a brand-new device on the Hub computer still walks in as the built-in owner
+  const rs2=await call('/api/staff/owner-resume',{},dk());
+  assert.equal(rs2.s,200,'unknown device walk-in '+JSON.stringify(rs2.j));
+  assert.equal(rs2.j.id,itRec.id,'walks in as the built-in owner');
   const devs=JSON.parse(fs.readFileSync(path.join(D,'trusted-devices.json'),'utf8'));
   assert.ok(!Object.values(devs).some(d=>d.uid===add.j.id),'their devices are wiped');
   // PIN and Rehub routes are gone for good

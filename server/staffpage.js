@@ -14,7 +14,7 @@ const GRANT_LABELS = { staffpage: 'Staff page', staff: 'Users & access', reports
 const DAY = 864e5;
 
 module.exports = function (deps) {
-  const { loadState, commit, appendActivity, secEvent, devs, saveDevs, hashKey, realIp, hasOffice, OFFICE_KEY, POSITIONS, realHolder, isRealAdmin, whoFrom, sendTo } = deps;
+  const { loadState, commit, appendActivity, secEvent, devs, saveDevs, hashKey, realIp, hasOffice, isLocal, OFFICE_KEY, POSITIONS, realHolder, isRealAdmin, whoFrom, sendTo } = deps;
 
   const pwHash = (pw, salt) => crypto.scryptSync(String(pw), salt, 32).toString('hex');
   const genPw = () => { const b = crypto.randomBytes(15); let s = ''; for (let i = 0; i < 15; i++) s += PW_AL[b[i] % PW_AL.length]; return s; };
@@ -231,24 +231,27 @@ module.exports = function (deps) {
   // The Hub computer itself: the built-in owner walks straight back into their portal —
   // no password, no sign-in — because this very device is already bound to them.
   function resume(req) {
-    const addr = (req.socket && req.socket.remoteAddress) || '';
-    if (!/^(127\.0\.0\.1|::1|::ffff:127\.0\.0\.1)$/.test(addr)) fail('This only works on the Hub computer itself.', 403);
-    const k = String(req.headers['x-dev-key'] || '');
-    if (!k) fail('This device isn\u2019t known.', 401);
-    const d = devs()[hashKey(k)];
-    if (!d || !d.ok) fail('This device isn\u2019t linked to the built-in member.', 401);
+    if (!isLocal(req)) fail('This only works on the Hub computer itself.', 403);
     const s = loadState();
-    const p = (s.staff || []).find(x => x.id === d.uid && x.builtin && !x.left);
-    if (!p) fail('Sign in with your email and password.', 403);
-    if (p.on === false) fail('Your access is suspended. Ask Admin to enable it again.', 403);
-    // any pending \u201csign in again\u201d nudge from an update is dropped: the owner stays in
-    if (Array.isArray(s.relogins) && s.relogins.some(r => r.uid === p.id)) {
-      s.relogins = s.relogins.filter(r => r.uid !== p.id);
+    const owner = (s.staff || []).find(x => x.builtin && !x.left);
+    if (!owner) fail('The built-in member wasn\u2019t found on this Hub.', 404);
+    let who = owner;
+    const k = String(req.headers['x-dev-key'] || '');
+    const d = k ? devs()[hashKey(k)] : null;
+    if (d) {
+      // a known device: it must be approved and not suspended, and it decides who signs in
+      if (!d.ok || d.sus) fail('This device is suspended. Ask Admin to restore it in the Staff page.', 403);
+      const q = (s.staff || []).find(x => x.id === d.uid && !x.left);
+      if (q) who = q;
+    } // an unknown device on the Hub computer walks in as the built-in owner: this machine is theirs
+    if (who.on === false) fail('Your access is suspended. Ask Admin to enable it again.', 403);
+    // any pending \u201csign in again\u201d nudge from an update is dropped: they stay in
+    if (Array.isArray(s.relogins) && s.relogins.some(r => r.uid === who.id)) {
+      s.relogins = s.relogins.filter(r => r.uid !== who.id);
       commit(s);
     }
-    return { ok: true, id: p.id, name: p.name, role: p.role, dept: p.dept };
+    return { ok: true, id: who.id, name: who.name, role: who.role, dept: who.dept };
   }
-
   function lock(b, req) {
     const me = whoFrom(req); const s = loadState();
     if (!me.builtin) fail('Only the built-in member can use this.', 403);
