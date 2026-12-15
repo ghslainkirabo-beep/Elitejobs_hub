@@ -28,6 +28,12 @@ const read=()=>JSON.parse(fs.readFileSync(path.join(D,'data.json'),'utf8'));
   assert.equal(self.s,200,'builtin self-update '+JSON.stringify(self.j));
   assert.ok(self.j.password&&self.j.password.length>=12,'first email set issues a password once');
   assert.equal((await call('/api/staff/update',{id:itRec.id,name:'Nope'},dAd,OK)).s,403,'admin still can’t touch builtin');
+  // owner locked out after an update: reissue the password from the Hub computer itself (loopback only)
+  const rec1=await call('/api/staff/owner-recover',{},dIt);
+  assert.equal(rec1.s,200,'owner recover '+JSON.stringify(rec1.j));
+  assert.ok(rec1.j.password&&rec1.j.password.length>=12,'recover issues a fresh password');
+  assert.equal((await call('/api/auth/login',{email:'dev@elitejobs.rw',pass:rec1.j.password,dev:dk()})).s,200,'the recovered password signs in');
+  assert.equal((await call('/api/auth/login',{email:'dev@elitejobs.rw',pass:self.j.password,dev:dk()})).s,401,'the old password stopped working');
   // a second IT (with @) is IT Assistant, never built-in
   const it2=(await call('/api/register',{name:'@helper',role:'it',dev:dk(),fresh:true})).j;assert.ok(it2.id);
   assert.equal(read().staff.find(x=>x.id===it2.id).dept,'IT Assistant');
