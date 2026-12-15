@@ -1,8 +1,8 @@
-version: 1.9.2
+version: 1.9.3
 files:
-  - url: Elitejobs-Hub-Setup-1.9.2.exe
-    sha512: jtwo+HcWQdXadAAL14UKC1KWxYDCqjkS0H7q0rHcB3x8imCwbcy7b+PcOmy4YBIuoFnl3MEMYLsXbOiTFSJxVw==
-    size: 81440164
-path: Elitejobs-Hub-Setup-1.9.2.exe
-sha512: jtwo+HcWQdXadAAL14UKC1KWxYDCqjkS0H7q0rHcB3x8imCwbcy7b+PcOmy4YBIuoFnl3MEMYLsXbOiTFSJxVw==
-releaseDate: '2026-12-14T16:11:11.439Z'
+  - url: Elitejobs-Hub-Setup-1.9.3.exe
+    sha512: vEKf6MwBiJ6+CFUW8XPBwf9uzsTKG3ftJIt76qDhrKmN6UsaODzKYZ1pujnlo4ZViR/NL3K2xzec4BX7xVbv4Q==
+    size: 81439274
+path: Elitejobs-Hub-Setup-1.9.3.exe
+sha512: vEKf6MwBiJ6+CFUW8XPBwf9uzsTKG3ftJIt76qDhrKmN6UsaODzKYZ1pujnlo4ZViR/NL3K2xzec4BX7xVbv4Q==
+releaseDate: '2026-12-15T08:00:27.673Z'
