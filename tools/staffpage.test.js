@@ -26,10 +26,9 @@ const read=()=>JSON.parse(fs.readFileSync(path.join(D,'data.json'),'utf8'));
   const it2=(await call('/api/register',{name:'@helper',role:'it',dev:dk(),fresh:true})).j;assert.ok(it2.id);
   assert.equal(read().staff.find(x=>x.id===it2.id).dept,'IT Assistant');
   assert.ok(!read().staff.find(x=>x.id===it2.id).builtin);
-  // guard: the Staff page needs the office passcode typed again
-  assert.equal((await call('/api/staff/list',undefined,dAd)).s,401);
-  assert.equal((await call('/api/staff/list',undefined,dAd,'wrong')).s,401);
-  const list0=(await call('/api/staff/list',undefined,dAd,OK)).j;assert.ok(Array.isArray(list0)&&list0.length===3);
+  // no office passcode stands in the way any more — the signed-in device is enough
+  assert.equal((await call('/api/staff/list',undefined,dAd)).s,200);
+  const list0=(await call('/api/staff/list',undefined,dAd)).j;assert.ok(Array.isArray(list0)&&list0.length===3);
   // Admin adds a member: password shown once, hash stored, active for 24 hours
   const add=(await call('/api/staff/add',{name:'Christine',role:'int',email:'chris@elitejobs.rw',gen:'female'},dAd,OK));
   assert.equal(add.s,200,'add '+JSON.stringify(add.j));
