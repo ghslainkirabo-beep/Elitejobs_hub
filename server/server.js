@@ -988,6 +988,8 @@ const server = http.createServer((req, res) => {
     return readBody(req, 15e6, buf => {
       const html = buf.toString('utf8');
       try { ai.checkPage(html); } catch (e) { return send(res, 400, 'That file is not a working Elitejobs Hub system page. ' + e.message); }
+      const s = uiStamp(html);
+      if (s && (s < stampOf(path.join(activeUiDir(), 'index.html')) || s < stampOf(path.join(BUNDLED_UI, 'index.html')))) return send(res, 400, 'These screens are older than the Hub is running, so they were not used. Deploy the newest file instead.');
       json(res, 200, goLive(html));
     });
   }
