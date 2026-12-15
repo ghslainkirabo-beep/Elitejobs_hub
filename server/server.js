@@ -518,7 +518,7 @@ const server = http.createServer((req, res) => {
     res.writeHead(302, { Location: mv + p + url.search }); return res.end();
   }
   if (p === '/api/where') return json(res, 200, { movedTo: null, cloud: CLOUD });
-  if (p.startsWith('/api/') && !hasOffice(req) && isLocked(req)) return send(res, 429, 'Too many wrong passcodes from this address. Wait 15 minutes.');
+  if (p.startsWith('/api/') && p !== '/api/staff/owner-resume' && p !== '/api/staff/owner-recover' && !hasOffice(req) && isLocked(req)) return send(res, 429, 'Too many wrong passcodes from this address. Wait 15 minutes.');
   if (req.headers['x-it-key'] && !hasIT(req)) wrongPasscode(req, 'IT-key');
   if (p === '/api/check-key') { if (!hasOffice(req)) wrongPasscode(req); return send(res, hasOffice(req) ? 204 : 401, ''); }
   if (p === '/api/check-it-key') return send(res, hasIT(req) ? 204 : 401, '');
@@ -545,7 +545,7 @@ const server = http.createServer((req, res) => {
   });
 
   // everything below needs the office passcode
-  if (p.startsWith('/api/') && !hasOffice(req) && !(p.startsWith('/api/deploy') || p === '/api/rollback' || p === '/api/upload-app' || p === '/api/staff/owner-recover')) { wrongPasscode(req); return send(res, 401, 'wrong passcode'); }
+  if (p.startsWith('/api/') && !hasOffice(req) && !(p.startsWith('/api/deploy') || p === '/api/rollback' || p === '/api/upload-app' || p === '/api/staff/owner-recover' || p === '/api/staff/owner-resume')) { wrongPasscode(req); return send(res, 401, 'wrong passcode'); }
 
   // ---- attendance (staff + Admin) ----
   if (p === '/api/att/linkcode' && post) return jsonBody(req, res, 1e4, async b => { const l = office.makeLink(String(b.uid || '')); return Object.assign(l, { svg: await office.svg(l.url) }); });
@@ -1028,6 +1028,7 @@ const server = http.createServer((req, res) => {
     if (p === '/api/staff/device' && post) return body(1e4, b => { staffpage.gate(req); return staffpage.device(b, req); });
     if (p === '/api/staff/lock' && post) return body(1e4, b => { staffpage.gate(req); return staffpage.lock(b, req); });
     if (p === '/api/staff/owner-recover' && post) return body(1e4, b => staffpage.recover(b, req));
+    if (p === '/api/staff/owner-resume' && post) return body(1e4, () => staffpage.resume(req));
     if (p === '/api/grants/list' && req.method === 'GET') return gate(() => staffpage.grantsGet());
     if (p === '/api/grants/set' && post) return body(1e4, b => { staffpage.gate(req); return staffpage.grantsSet(b, req); });
   }

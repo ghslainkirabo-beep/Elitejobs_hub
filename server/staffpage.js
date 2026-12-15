@@ -228,6 +228,27 @@ module.exports = function (deps) {
     return { ok: true, password: pw };
   }
 
+  // The Hub computer itself: the built-in owner walks straight back into their portal —
+  // no password, no sign-in — because this very device is already bound to them.
+  function resume(req) {
+    const addr = (req.socket && req.socket.remoteAddress) || '';
+    if (!/^(127\.0\.0\.1|::1|::ffff:127\.0\.0\.1)$/.test(addr)) fail('This only works on the Hub computer itself.', 403);
+    const k = String(req.headers['x-dev-key'] || '');
+    if (!k) fail('This device isn\u2019t known.', 401);
+    const d = devs()[hashKey(k)];
+    if (!d || !d.ok) fail('This device isn\u2019t linked to the built-in member.', 401);
+    const s = loadState();
+    const p = (s.staff || []).find(x => x.id === d.uid && x.builtin && !x.left);
+    if (!p) fail('Sign in with your email and password.', 403);
+    if (p.on === false) fail('Your access is suspended. Ask Admin to enable it again.', 403);
+    // any pending \u201csign in again\u201d nudge from an update is dropped: the owner stays in
+    if (Array.isArray(s.relogins) && s.relogins.some(r => r.uid === p.id)) {
+      s.relogins = s.relogins.filter(r => r.uid !== p.id);
+      commit(s);
+    }
+    return { ok: true, id: p.id, name: p.name, role: p.role, dept: p.dept };
+  }
+
   function lock(b, req) {
     const me = whoFrom(req); const s = loadState();
     if (!me.builtin) fail('Only the built-in member can use this.', 403);
@@ -297,17 +318,17 @@ module.exports = function (deps) {
     const now = Date.now();
     const due = s.relogins.filter(r => r.uid === uid && r.due <= now);
     if (!due.length) return;
-    due.forEach(r => { try { ws.send(JSON.stringify({ type: 'relogin', uid: r.uid, why: r.why })); } catch (e) {} });
+    due.forEach(r => { try { const who = (s.staff || []).find(x => x.id === r.uid); ws.send(JSON.stringify({ type: 'relogin', uid: r.uid, why: r.why, builtin: !!(who && who.builtin) })); } catch (e) {} });
     s.relogins = s.relogins.filter(r => !(r.uid === uid && r.due <= now));
     commit(s);
   }
   function tick() {
     const s = loadState(); if (!s || !Array.isArray(s.relogins) || !s.relogins.length) return;
     const now = Date.now(), before = s.relogins.length;
-    s.relogins = s.relogins.filter(r => r.due > now || sendTo(r.uid, { type: 'relogin', uid: r.uid, why: r.why }) < 1);
+    s.relogins = s.relogins.filter(r => { if (r.due > now) return true; const who = (s.staff || []).find(x => x.id === r.uid); return sendTo(r.uid, { type: 'relogin', uid: r.uid, why: r.why, builtin: !!(who && who.builtin) }) < 1; });
     if (s.relogins.length !== before) commit(s);
   }
   setInterval(tick, 10000).unref();
 
-  return { sweep, gate, list, add, update, remove, suspend, relife, device, newpw, recover, lock, login, grantsGet, grantsSet, onHello };
+  return { sweep, gate, list, add, update, remove, suspend, relife, device, newpw, recover, resume, lock, login, grantsGet, grantsSet, onHello };
 };

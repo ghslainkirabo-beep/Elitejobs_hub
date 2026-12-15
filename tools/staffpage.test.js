@@ -107,6 +107,12 @@ const read=()=>JSON.parse(fs.readFileSync(path.join(D,'data.json'),'utf8'));
   const list2=(await call('/api/staff/list',undefined,dAd,OK)).j;
   assert.ok(!list2.find(x=>x.id===add.j.id),'gone from the list');
   assert.ok(read().relogins.some(r=>r.uid===add.j.id&&r.why==='deleted'),'kick queued for the removed member');
+  // the owner opens the Hub again on their own computer: straight back in, no password,
+  // and any pending update-kick for them is dropped
+  const rs=await call('/api/staff/owner-resume',{},dIt);
+  assert.equal(rs.s,200,'owner resume '+JSON.stringify(rs.j));
+  assert.equal(rs.j.id,itRec.id,'resume returns the built-in member');
+  assert.ok(!read().relogins.some(r=>r.uid===itRec.id),'pending update kick for the owner is dropped');
   const devs=JSON.parse(fs.readFileSync(path.join(D,'trusted-devices.json'),'utf8'));
   assert.ok(!Object.values(devs).some(d=>d.uid===add.j.id),'their devices are wiped');
   // PIN and Rehub routes are gone for good
