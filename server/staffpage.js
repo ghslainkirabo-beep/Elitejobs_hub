@@ -37,10 +37,9 @@ module.exports = function (deps) {
     if (ch) commit(s);
   }
 
-  // ---- opening the Staff office: the office passcode is typed again, every time ----
+  // ---- opening the Staff office: no passcode any more — your signed-in device and your
+  // role decide (the office key is still sent with every request by the Hub itself) ----
   function gate(req) {
-    if (!hasOffice(req)) fail('The office passcode is needed.', 401);
-    if (String(req.headers['x-staff-pass'] || '') !== OFFICE_KEY) fail('Enter the Staff page passcode.', 401);
     const me = whoFrom(req);
     if (!me) fail('This device isn’t linked to your account right now. On the Hub PC: close and open the Hub once. Anywhere else: sign in with your email and password (it approves the device at once), or ask Admin to approve this device in the Staff page → Registered devices.', 401);
     const s = loadState() || {};
