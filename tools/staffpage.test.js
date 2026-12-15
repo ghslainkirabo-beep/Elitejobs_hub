@@ -19,9 +19,15 @@ const read=()=>JSON.parse(fs.readFileSync(path.join(D,'data.json'),'utf8'));
   const dAd=dk(),dNew=dk(),dNew2=dk(),dNew3=dk();
   const ad=(await call('/api/register',{name:'Boss Man',role:'admin',dev:dAd,fresh:true})).j;assert.ok(ad.id,'admin registered');
   // the built-in member stamps itself (the first real, non-@ IT holder)
-  const itRec=(await call('/api/register',{name:'M_Issed',role:'it',dev:dk(),fresh:true})).j;assert.ok(itRec.id);
+  const dIt=dk();
+  const itRec=(await call('/api/register',{name:'M_Issed',role:'it',dev:dIt,fresh:true})).j;assert.ok(itRec.id);
   assert.equal(read().staff.find(x=>x.id===itRec.id).builtin,true,'built-in IT stamped');
   assert.equal(read().staff.find(x=>x.id===itRec.id).dept,'IT Support');
+  // the built-in member updates THEMSELF (first email issues the password); Admin still can’t touch them
+  const self=await call('/api/staff/update',{id:itRec.id,email:'dev@elitejobs.rw'},dIt);
+  assert.equal(self.s,200,'builtin self-update '+JSON.stringify(self.j));
+  assert.ok(self.j.password&&self.j.password.length>=12,'first email set issues a password once');
+  assert.equal((await call('/api/staff/update',{id:itRec.id,name:'Nope'},dAd,OK)).s,403,'admin still can’t touch builtin');
   // a second IT (with @) is IT Assistant, never built-in
   const it2=(await call('/api/register',{name:'@helper',role:'it',dev:dk(),fresh:true})).j;assert.ok(it2.id);
   assert.equal(read().staff.find(x=>x.id===it2.id).dept,'IT Assistant');
@@ -62,7 +68,7 @@ const read=()=>JSON.parse(fs.readFileSync(path.join(D,'data.json'),'utf8'));
   // suspend: sign-in refused, and a relogin kick is queued for that person only
   assert.equal((await call('/api/staff/suspend',{id:add.j.id,on:false},dAd,OK)).s,200);
   assert.equal((await call('/api/auth/login',{email:'chris@elitejobs.rw',pass:add.j.password,dev:dk()})).s,403,'suspended refuses sign-in');
-  assert.deepEqual(read().relogins.map(r=>r.uid),[add.j.id],'kick queued for the suspended member only');
+  assert.deepEqual(read().relogins.map(r=>r.uid).sort(),[add.j.id,itRec.id].sort(),'kick queued for the suspended member and the self-updated built-in only');
   assert.equal((await call('/api/staff/suspend',{id:add.j.id,on:true},dAd,OK)).s,200);
   // grants: Admin grants rooms; grants refuse builtin targets and unknown rooms
   assert.equal((await call('/api/grants/set',{uid:add.j.id,room:'reports',on:true},dAd,OK)).s,200);
