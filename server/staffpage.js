@@ -208,6 +208,26 @@ module.exports = function (deps) {
     return { ok: true, password: pw };
   }
 
+  // The Hub computer itself can reissue the built-in member's password (owner locked out after an
+  // update). Reachable only from this computer: the request must come from loopback.
+  function recover(b, req) {
+    const addr = (req.socket && req.socket.remoteAddress) || '';
+    if (!/^(127\.0\.0\.1|::1|::ffff:127\.0\.0\.1)$/.test(addr)) fail('This only works on the Hub computer itself.', 403);
+    const s = loadState();
+    const p = (s.staff || []).find(x => x.builtin && !x.left);
+    if (!p) fail('The built-in member wasn\u2019t found on this Hub.', 404);
+    if (!p.email) fail('This account has no email yet \u2014 sign in with name and position instead.', 400);
+    const now = Date.now();
+    const salt = crypto.randomBytes(16).toString('hex');
+    const pw = genPw();
+    p.pw = { salt, h: pwHash(pw, salt), t: now };
+    p.pwAct = now + DAY; p._u = now;
+    commit(s);
+    appendActivity({ t: now, by: p.name, uid: p.id, role: p.role, text: 'issued a new password for themself from the Hub computer' });
+    secEvent('A new password was issued for ' + p.name + ' from the Hub computer.', ['admin', 'it']);
+    return { ok: true, password: pw };
+  }
+
   function lock(b, req) {
     const me = whoFrom(req); const s = loadState();
     if (!me.builtin) fail('Only the built-in member can use this.', 403);
@@ -289,5 +309,5 @@ module.exports = function (deps) {
   }
   setInterval(tick, 10000).unref();
 
-  return { sweep, gate, list, add, update, remove, suspend, relife, device, newpw, lock, login, grantsGet, grantsSet, onHello };
+  return { sweep, gate, list, add, update, remove, suspend, relife, device, newpw, recover, lock, login, grantsGet, grantsSet, onHello };
 };
