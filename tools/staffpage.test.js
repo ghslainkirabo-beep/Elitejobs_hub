@@ -65,6 +65,13 @@ const read=()=>JSON.parse(fs.readFileSync(path.join(D,'data.json'),'utf8'));
   assert.equal(l2.s,200,'second device');
   const l3=await call('/api/auth/login',{email:'chris@elitejobs.rw',pass:add.j.password,dev:dNew3});
   assert.equal(l3.s,409,'two devices max');
+  // restart on their OWN device keeps the session — no password, no login form; another device must sign in
+  const own=await call('/api/register',{name:'Christine',role:'int',dev:dNew,fresh:true});
+  assert.equal(own.s,200,'own device continues the session '+JSON.stringify(own.j));
+  assert.equal(own.j.id,add.j.id,'same member');
+  const foreign=await call('/api/register',{name:'Christine',role:'int',dev:dk(),fresh:true});
+  assert.equal(foreign.s,400,'a different device is refused');
+  assert.match(String((foreign.j&&foreign.j.error)||''),/email and password/);
   // the member sees their two devices on the list
   const list1=(await call('/api/staff/list',undefined,dAd,OK)).j;
   const cm=list1.find(x=>x.id===add.j.id);assert.equal(cm.devices.length,2);assert.ok(cm.pw.active);
