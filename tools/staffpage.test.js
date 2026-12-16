@@ -28,6 +28,12 @@ const read=()=>JSON.parse(fs.readFileSync(path.join(D,'data.json'),'utf8'));
   assert.equal(self.s,200,'builtin self-update '+JSON.stringify(self.j));
   assert.ok(self.j.password&&self.j.password.length>=12,'first email set issues a password once');
   assert.equal((await call('/api/staff/update',{id:itRec.id,name:'Nope'},dAd,OK)).s,403,'admin still can’t touch builtin');
+  // the OWNER has an email now (the field-report case): their device still walks straight in —
+  // no 'This account signs in with email and password now', no forced flag left behind
+  const rr=await call('/api/register',{name:itRec.name,role:'it',dev:dIt,fresh:true});
+  assert.equal(rr.s,200,'the owner with an email still signs in on their device '+JSON.stringify(rr.j));
+  assert.equal(rr.j.id,itRec.id,'same owner, back in');
+  assert.ok(!read().staff.find(x=>x.id===itRec.id).forceLogin,'the owner is never held at the password gate');
   // owner locked out after an update: reissue the password from the Hub computer itself (loopback only)
   const rec1=await call('/api/staff/owner-recover',{},dIt);
   assert.equal(rec1.s,200,'owner recover '+JSON.stringify(rec1.j));
