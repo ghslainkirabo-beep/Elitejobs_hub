@@ -231,19 +231,24 @@ module.exports = function (deps) {
   // The Hub computer itself: the built-in owner walks straight back into their portal —
   // no password, no sign-in — because this very device is already bound to them.
   function resume(req) {
-    if (!isLocal(req)) fail('This only works on the Hub computer itself.', 403);
+    const local = isLocal(req);
     const s = loadState();
     const owner = (s.staff || []).find(x => x.builtin && !x.left);
     if (!owner) fail('The built-in member wasn\u2019t found on this Hub.', 404);
-    let who = owner;
     const k = String(req.headers['x-dev-key'] || '');
     const d = k ? devs()[hashKey(k)] : null;
+    let who = null;
     if (d) {
-      // a known device: it must be approved and not suspended, and it decides who signs in
-      if (!d.ok || d.sus) fail('This device is suspended. Ask Admin to restore it in the Staff page.', 403);
+      if (!d.ok || d.sus) fail('This device isn\u2019t approved to open the Hub right now. Ask Admin in the Staff page.', 403);
       const q = (s.staff || []).find(x => x.id === d.uid && !x.left);
-      if (q) who = q;
-    } // an unknown device on the Hub computer walks in as the built-in owner: this machine is theirs
+      if (q && q.builtin) who = q;   // the owner\u2019s own registered device: walks in from anywhere
+      else if (local && q) who = q;  // on the Hub computer: any approved device walks in as its person
+      else if (local) who = owner;   // odd binding on the Hub computer: the owner
+      // remote and the device belongs to someone else: password, like everyone else
+    } else if (local) {
+      who = owner;                   // no key at all on the Hub computer: the owner
+    }
+    if (!who) fail('Sign in with your email and password.', 403);
     if (who.on === false) fail('Your access is suspended. Ask Admin to enable it again.', 403);
     // any pending \u201csign in again\u201d nudge from an update is dropped: they stay in
     if (Array.isArray(s.relogins) && s.relogins.some(r => r.uid === who.id)) {
@@ -252,6 +257,7 @@ module.exports = function (deps) {
     }
     return { ok: true, id: who.id, name: who.name, role: who.role, dept: who.dept };
   }
+
   function lock(b, req) {
     const me = whoFrom(req); const s = loadState();
     if (!me.builtin) fail('Only the built-in member can use this.', 403);
@@ -333,5 +339,27 @@ module.exports = function (deps) {
   }
   setInterval(tick, 10000).unref();
 
-  return { sweep, gate, list, add, update, remove, suspend, relife, device, newpw, recover, resume, lock, login, grantsGet, grantsSet, onHello };
+  // One-time identity reset (v1.9.12): remove the old built-in IT Support account
+  // completely — its email+password sign-in, its registered devices and its sign-in
+  // nudges go with it — so the very next person to set up becomes the one and only
+  // IT Support (register() stamps the first real IT Support as the built-in owner).
+  function resetOwner() {
+    const s = loadState(); if (!s) return;
+    if (s.ownerReset) return;
+    const gone = (s.staff || []).filter(x => x.builtin);
+    if (gone.length) {
+      const ids = gone.map(x => x.id);
+      s.staff = (s.staff || []).filter(x => !x.builtin);
+      s.relogins = (s.relogins || []).filter(r => !ids.includes(r.uid));
+      const dv = devs(); let dc = false;
+      for (const h of Object.keys(dv)) if (dv[h] && ids.includes(dv[h].uid)) { delete dv[h]; dc = true; }
+      if (dc) saveDevs(dv);
+      try { appendActivity({ t: Date.now(), by: 'system', uid: '', role: 'it', text: 'the old IT Support account was removed — one fresh IT Support can be set up' }); } catch (e) {}
+      console.log('Owner reset: the old IT Support account was removed. One fresh IT Support can be set up.');
+    }
+    s.ownerReset = 1;
+    commit(s);
+  }
+
+  return { sweep, resetOwner, gate, list, add, update, remove, suspend, relife, device, newpw, recover, resume, lock, login, grantsGet, grantsSet, onHello };
 };
