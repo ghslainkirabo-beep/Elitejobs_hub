@@ -396,7 +396,7 @@ const clients = require('./clients.js')({ DATA_DIR, subsMoney: m => subs.monthMo
 const reminders = require('./reminders.js')({ DATA_DIR, urgent, inquiries, appendActivity: a => appendActivity(a), broadcast: o => broadcast(o) });
 const webjobs = require('./webjobs.js')({ DATA_DIR, appendActivity: a => appendActivity(a), broadcast: o => broadcast(o), need: (p, w) => urgent.need(p, w) });
 const staffpage = require('./staffpage.js')({ loadState, commit, appendActivity, secEvent: (t, w) => office.secEvent(t, w), devs, saveDevs, hashKey, realIp, hasOffice, isLocal, OFFICE_KEY, POSITIONS, realHolder, isRealAdmin, whoFrom, sendTo });
-setTimeout(() => { try { staffpage.sweep(); } catch (e) { console.error('Staff sweep:', e.message); } }, 0); // after the whole server has loaded
+setTimeout(() => { try { staffpage.resetOwner(); staffpage.sweep(); } catch (e) { console.error('Staff sweep:', e.message); } }, 0); // after the whole server has loaded
 
 // ---- sign-in anomaly alerts ----
 const fails = new Map();
