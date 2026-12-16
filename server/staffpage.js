@@ -9,8 +9,8 @@
 const crypto = require('crypto');
 
 const PW_AL = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O/1/I — easy to read aloud
-const GRANT_ROOMS = ['staffpage', 'staff', 'reports', 'attendance', 'log', 'leaves', 'visitors', 'tickets', 'cands', 'svc', 'form'];
-const GRANT_LABELS = { staffpage: 'Staff page', staff: 'Users & access', reports: 'Reports', attendance: 'Attendance', log: 'Audit log', leaves: 'Leave', visitors: 'Visitors', tickets: 'Tickets', cands: 'Recruitment', svc: 'Services', form: 'Broadcast' };
+const GRANT_ROOMS = ['staff', 'reports', 'attendance', 'log', 'leaves', 'visitors', 'tickets', 'cands', 'svc', 'form'];
+const GRANT_LABELS = { staff: 'Users & access', reports: 'Reports', attendance: 'Attendance', log: 'Audit log', leaves: 'Leave', visitors: 'Visitors', tickets: 'Tickets', cands: 'Recruitment', svc: 'Services', form: 'Broadcast' };
 const DAY = 864e5;
 
 module.exports = function (deps) {
@@ -42,9 +42,7 @@ module.exports = function (deps) {
   function gate(req) {
     const me = whoFrom(req);
     if (!me) fail('This device isn’t linked to your account right now. On the Hub PC: close and open the Hub once. Anywhere else: sign in with your email and password (it approves the device at once), or ask Admin to approve this device in the Staff page → Registered devices.', 401);
-    const s = loadState() || {};
-    const granted = ((s.grants || {})[me.id] || []).includes('staffpage');
-    if (!(isRealAdmin(me) || me.builtin || granted)) fail('The Staff page isn’t granted to you. Ask Admin.', 403);
+    if (!(isRealAdmin(me) || me.builtin)) fail('The Staff page is only for Admin and IT Support.', 403);
     return me;
   }
 
