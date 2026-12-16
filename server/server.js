@@ -779,6 +779,7 @@ const server = http.createServer((req, res) => {
     if (p === '/api/photos/search') return run(() => photos.search(me, q.get('q') || ''));
     if (p === '/api/photos/job') return run(() => photos.jobSearch(me, q.get('q') || ''));
     if (p === '/api/photos/use' && post) return body(2e3, b => photos.use(me, b.id));
+    if (p === '/api/photos/upload' && post) return body(9e6, b => photos.upload(me, b)); // a photo from the poster's own device
     if (p === '/api/photos/defaults' && post) return body(2e3, () => photos.fillDefaults(me));
     if (p === '/api/photos/defaults/list') return run(() => photos.defaultsList(me));
     if (p === '/api/photos/defaults/remove' && post) return body(2e3, b => photos.defaultsRemove(me, b));

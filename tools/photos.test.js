@@ -20,7 +20,7 @@ global.fetch = async (u) => {
 };
 const urgent = { siteOf: () => 'https://elitejobsrwanda.com', remote: async (p, o) => {
   const b = JSON.parse(o.body);
-  if (p === '/api/hub/media') { stored.push(b); assert.equal(Buffer.from(b.b64, 'base64').length, JPG.length); return { json: async () => ({ url: '/api/media/px' + String(stored.length).padStart(6, '0') }) }; }
+  if (p === '/api/hub/media') { stored.push(b); assert.ok(Buffer.from(b.b64, 'base64').length >= 2000, 'the website receives real photo bytes'); return { json: async () => ({ url: '/api/media/px' + String(stored.length).padStart(6, '0') }) }; }
   if (p === '/api/hub/fieldpics') { fieldpics = b.map; return { json: async () => ({ ok: true }) }; }
   if (p === '/api/hub/mediaprune') return { json: async () => ({ ok: true, deleted: [] }) };
 } };
@@ -53,6 +53,15 @@ const throws = async (f, re) => { try { await f(); assert.fail('should refuse');
   const u2 = await px.use(HR, r.items[0].id); assert.equal(u2.url, u1.url); assert.equal(stored.length, 1);
   assert.equal((await px.jobSearch(HR, 'waiter')).items[0].u, u1.url, 'the vault shows it is already ours');
   await throws(() => px.use(HR, 'px999999'), /Search again/);
+  // a photo uploaded from the poster's device (PC or phone): straight to the website, no Pixabay involved
+  const DEV = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(4200, 5)]);
+  const up1 = await px.upload(HR, { b64: 'data:image/png;base64,' + DEV.toString('base64') });
+  assert.match(up1.url, /^\/api\/media\/px\d+$/, 'the website keeps the uploaded photo');
+  assert.equal(stored[stored.length - 1].page, 'device');
+  assert.equal(stored[stored.length - 1].by, 'Hana', 'credited to the person who uploaded');
+  await throws(() => px.upload(HR, {}), /Choose a picture file/);
+  await throws(() => px.upload(HR, { b64: 'data:image/jpeg;base64,' + Buffer.alloc(800, 1).toString('base64') }), /too small/);
+  await throws(() => px.upload(null, { b64: 'data:image/jpeg;base64,QUJD' }), /Sign in first/);
   // default photos fill in the background, then go to the website
   await throws(() => px.fillDefaults(HR), /Only IT or Admin/);
   const st = px.fillDefaults(IT); assert.equal(st.started, true); assert.equal(px.status(IT).fill.busy, true);
