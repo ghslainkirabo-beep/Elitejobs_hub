@@ -74,7 +74,7 @@ const read=()=>JSON.parse(fs.readFileSync(path.join(D,'data.json'),'utf8'));
   // suspend: sign-in refused, and a relogin kick is queued for that person only
   assert.equal((await call('/api/staff/suspend',{id:add.j.id,on:false},dAd,OK)).s,200);
   assert.equal((await call('/api/auth/login',{email:'chris@elitejobs.rw',pass:add.j.password,dev:dk()})).s,403,'suspended refuses sign-in');
-  assert.deepEqual(read().relogins.map(r=>r.uid).sort(),[add.j.id,itRec.id].sort(),'kick queued for the suspended member and the self-updated built-in only');
+  assert.deepEqual(read().relogins.map(r=>r.uid).sort(),[add.j.id],'kick queued for the suspended member only — the owner is never asked to sign in again');
   assert.equal((await call('/api/staff/suspend',{id:add.j.id,on:true},dAd,OK)).s,200);
   // grants: Admin grants rooms; grants refuse builtin targets and unknown rooms
   assert.equal((await call('/api/grants/set',{uid:add.j.id,room:'reports',on:true},dAd,OK)).s,200);

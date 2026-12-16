@@ -87,6 +87,8 @@ module.exports = function (deps) {
   }
 
   function scheduleInto(s, uid, why, delay) {
+    const owner = (s.staff || []).find(x => x.id === uid);
+    if (owner && owner.builtin) return; // the owner is never asked to sign in again
     if (!Array.isArray(s.relogins)) s.relogins = [];
     const i = s.relogins.findIndex(r => r.uid === uid);
     const rec = { uid, why, due: Date.now() + delay };
@@ -322,6 +324,12 @@ module.exports = function (deps) {
   // ---- the one-minute restart: only the person who was updated is told, never anyone else ----
   function onHello(uid, ws) {
     const s = loadState(); if (!s || !Array.isArray(s.relogins) || !s.relogins.length) return;
+    const meNow = (s.staff || []).find(x => x.id === uid);
+    if (meNow && meNow.builtin && s.relogins.some(r => r.uid === uid)) { // the owner stays signed in: drop any queued nudge
+      s.relogins = s.relogins.filter(r => r.uid !== uid);
+      commit(s);
+      return;
+    }
     const now = Date.now();
     const due = s.relogins.filter(r => r.uid === uid && r.due <= now);
     if (!due.length) return;
@@ -332,7 +340,7 @@ module.exports = function (deps) {
   function tick() {
     const s = loadState(); if (!s || !Array.isArray(s.relogins) || !s.relogins.length) return;
     const now = Date.now(), before = s.relogins.length;
-    s.relogins = s.relogins.filter(r => { if (r.due > now) return true; const who = (s.staff || []).find(x => x.id === r.uid); return sendTo(r.uid, { type: 'relogin', uid: r.uid, why: r.why, builtin: !!(who && who.builtin) }) < 1; });
+    s.relogins = s.relogins.filter(r => { if (r.due > now) return true; const who = (s.staff || []).find(x => x.id === r.uid); if (who && who.builtin) return false; return sendTo(r.uid, { type: 'relogin', uid: r.uid, why: r.why, builtin: !!(who && who.builtin) }) < 1; });
     if (s.relogins.length !== before) commit(s);
   }
   setInterval(tick, 10000).unref();
