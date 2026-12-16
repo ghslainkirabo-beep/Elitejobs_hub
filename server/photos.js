@@ -158,6 +158,21 @@ module.exports = function photos({ DATA_DIR, urgent, appendActivity }) {
     const u2 = rj(USED, {}); u2[h.id] = j.url; wj(USED, u2);
     return j.url;
   }
+  // A photo straight from the poster's PC or phone: kept on our website like any chosen vault photo. No Pixabay needed.
+  async function upload(p, b) {
+    signed(p);
+    const m = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=\s]+)$/.exec(String((b && b.b64) || ''));
+    if (!m) throw err('Choose a picture file — JPEG, PNG or WebP.', 400);
+    const b64 = m[2].replace(/\s+/g, '');
+    const buf = Buffer.from(b64, 'base64');
+    if (buf.length < 2000) throw err('That file is too small to be a photo.', 400);
+    if (buf.length > 6e6) throw err('That photo is too big — choose one under 6 MB.', 400);
+    const mime = m[1] === 'jpeg' ? 'image/jpeg' : 'image/' + m[1];
+    const r = await urgent.remote('/api/hub/media', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ b64, mime, page: 'device', by: p.name, tags: ['device-upload'] }) });
+    const j = await r.json();
+    if (!j.url || !MEDIA.test(j.url)) throw err('The website didn’t keep the photo. Try again.', 502);
+    return { url: j.url };
+  }
   async function use(p, id) {
     signed(p); id = String(id || '');
     const h = Object.values(cache()).flatMap(x => x.hits).find(x => x.id === id);
@@ -253,5 +268,5 @@ module.exports = function photos({ DATA_DIR, urgent, appendActivity }) {
     }
     wj(DEF, d); fillDefaults({ name: 'the Hub (automatic, new photo rules)', role: 'it' }); return true;
   }
-  return { status, setKey, search, jobSearch, use, fillDefaults, defaultsList, defaultsRemove, defaultsAdd, autoRefresh, groups: () => DEFAULTS, fallback: () => defs().map, setCombine: f => { combine = f; }, pushNow: () => push(defs()) };
+  return { status, setKey, search, jobSearch, use, upload, fillDefaults, defaultsList, defaultsRemove, defaultsAdd, autoRefresh, groups: () => DEFAULTS, fallback: () => defs().map, setCombine: f => { combine = f; }, pushNow: () => push(defs()) };
 };
