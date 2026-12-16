@@ -242,9 +242,9 @@ module.exports = function (deps) {
       if (!d.ok || d.sus) fail('This device isn\u2019t approved to open the Hub right now. Ask Admin in the Staff page.', 403);
       const q = (s.staff || []).find(x => x.id === d.uid && !x.left);
       if (q && q.builtin) who = q;   // the owner\u2019s own registered device: walks in from anywhere
-      else if (local && q) who = q;  // on the Hub computer: any approved device walks in as its person
+      else if (q) who = q;           // ANY person's own approved device continues their session, from anywhere — restart never returns them to the login form
       else if (local) who = owner;   // odd binding on the Hub computer: the owner
-      // remote and the device belongs to someone else: password, like everyone else
+      // the device belongs to someone else (or to nobody): password, like everyone else
     } else if (local) {
       who = owner;                   // no key at all on the Hub computer: the owner
     }

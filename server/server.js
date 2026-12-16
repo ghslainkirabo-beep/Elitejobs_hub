@@ -143,7 +143,7 @@ function register(name, role, devKey, ep, fresh) {
   let p = s.staff.find(x => x.name.toLowerCase() === clean.toLowerCase() && x.role === role);
   if (!p) { const by = s.staff.filter(x => !x.left && x.name.toLowerCase() === clean.toLowerCase()); if (by.length === 1) p = by[0]; } // Admin changed their position: same person, new seat
   if (p && p.left) throw new Error('This account was removed from the Hub. Ask Admin.');
-  if (p && p.email && !p.builtin) throw Object.assign(new Error('This account signs in with email and password now.'), { code: 'MIGRATED' }); // the owner signs in with their device, never a password
+  if (p && p.email && !p.builtin) { const rk = String(devKey || ''), rd = rk ? devs()[hashKey(rk)] : null; if (!(rd && rd.uid === p.id && !rd.sus)) throw Object.assign(new Error('This account signs in with email and password now.'), { code: 'MIGRATED' }); } // their OWN device continues the session; a different or new device signs in with email + password
   if (p && p.on === false) throw new Error('Your access is suspended. Ask Admin to enable it again.');
   if (p && p.role !== role) { p.role = role; p.dept = p.builtin ? 'IT Support' : (role === 'it' ? 'IT Assistant' : POSITIONS[role]); }
   const now = Date.now();
