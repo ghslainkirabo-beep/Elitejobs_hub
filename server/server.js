@@ -24,6 +24,10 @@ const HU_LOG = path.join(DATA_DIR, 'hub-update-history.json');
 for (const d of [LIVE_UI, PREV_UI, PREVIEW_UI, UPDATES]) fs.mkdirSync(d, { recursive: true });
 const ai = require('./ai.js')(DATA_DIR);
 const CLOUD_MODE = process.env.HUB_CLOUD === '1';
+// The Hub must never die silently: an unexpected throw anywhere (a timer, a socket, a hook)
+// is logged in full and the server keeps serving every room.
+process.on('uncaughtException', e => console.error('Hub kept running after an unexpected error:', (e && e.stack) || e));
+process.on('unhandledRejection', e => console.error('Hub kept running after a failed async step:', (e && e.stack) || e));
 const migrate = require('./migrate.js')({ DATA_DIR, loadState: () => loadState(), appendActivity: a => appendActivity(a), CLOUD: CLOUD_MODE, onRestored: () => { console.log('Office data received — restarting.'); process.exit(0); } });
 const movedTo = () => migrate.movedTo();
 
