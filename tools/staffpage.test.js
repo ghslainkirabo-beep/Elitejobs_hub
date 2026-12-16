@@ -80,6 +80,7 @@ const read=()=>JSON.parse(fs.readFileSync(path.join(D,'data.json'),'utf8'));
   assert.equal((await call('/api/grants/set',{uid:add.j.id,room:'reports',on:true},dAd,OK)).s,200);
   assert.ok(read().grants[add.j.id].includes('reports'));
   assert.equal((await call('/api/grants/set',{uid:add.j.id,room:'rehub',on:true},dAd,OK)).s,400);
+  assert.equal((await call('/api/grants/set',{uid:add.j.id,room:'staffpage',on:true},dAd,OK)).s,400,'Staff page can’t be granted — Admin and IT Support only');
   assert.equal((await call('/api/grants/set',{uid:itRec.id,room:'reports',on:true},dAd,OK)).s,403,'builtin can’t be granted');
   // the built-in member is untouchable by Admin — and only they can use the lock button
   assert.equal((await call('/api/staff/update',{id:itRec.id,name:'Hacked'},dAd,OK)).s,403);
