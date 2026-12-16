@@ -139,7 +139,7 @@ function register(name, role, devKey, ep, fresh) {
   let p = s.staff.find(x => x.name.toLowerCase() === clean.toLowerCase() && x.role === role);
   if (!p) { const by = s.staff.filter(x => !x.left && x.name.toLowerCase() === clean.toLowerCase()); if (by.length === 1) p = by[0]; } // Admin changed their position: same person, new seat
   if (p && p.left) throw new Error('This account was removed from the Hub. Ask Admin.');
-  if (p && p.email) throw Object.assign(new Error('This account signs in with email and password now.'), { code: 'MIGRATED' });
+  if (p && p.email && !p.builtin) throw Object.assign(new Error('This account signs in with email and password now.'), { code: 'MIGRATED' }); // the owner signs in with their device, never a password
   if (p && p.on === false) throw new Error('Your access is suspended. Ask Admin to enable it again.');
   if (p && p.role !== role) { p.role = role; p.dept = p.builtin ? 'IT Support' : (role === 'it' ? 'IT Assistant' : POSITIONS[role]); }
   const now = Date.now();
@@ -151,7 +151,7 @@ function register(name, role, devKey, ep, fresh) {
     if (role === 'admin' && s.adminReserved && s.adminReserved.toLowerCase() === clean.toLowerCase()) delete s.adminReserved;
     s.log = [{ t: now, by: clean, uid: p.id, role, text: 'joined the system as ' + POSITIONS[role] + ' (' + p.id + ')' }].concat(s.log || []);
     fs.appendFileSync(ACTIVITY, JSON.stringify(s.log[0]) + '\n');
-  } else { p.last = now; p._u = now; }
+  } else { p.last = now; p._u = now; if (p.builtin) p.forceLogin = false; } // the owner is never held at the password gate
   s.rev = (s.rev || 0) + 1;
   commit(s);
   const trust = bindDevice(p, devKey, s);

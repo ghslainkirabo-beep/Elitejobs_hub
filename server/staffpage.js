@@ -126,7 +126,7 @@ module.exports = function (deps) {
     }
     if (!changed.length) fail('Nothing to update.');
     p.dept = deptOf(p); p._u = now;
-    if (p.email) p.forceLogin = true;                       // this person now signs in with email + password
+    if (p.email && !p.builtin) p.forceLogin = true;        // this person now signs in with email + password — never the owner
     scheduleInto(s, p.id, 'update', 60e3);                  // their screen restarts to the login page in one minute
     commit(s);
     appendActivity({ t: now, by: me.name, uid: me.id, role: me.role, text: 'updated ' + changed.join(' + ') + ' of ' + p.name + ' (' + p.id + ')' });
