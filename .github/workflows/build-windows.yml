@@ -28,6 +28,8 @@ jobs:
           npx electron-builder --win nsis --publish never
       - name: Put it in downloads (keep this version and the one before)
         shell: bash
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           echo "::notice::DIST: $(ls desktop/dist 2>/dev/null | tr '\n' ' ')"
           cp "desktop/dist/Elitejobs-Hub-Setup-$V.exe" downloads/ || { echo "::error::cp exe failed (V=$V)"; exit 1; }
@@ -44,5 +46,8 @@ jobs:
           git add -A downloads && git commit -m "Windows installer $V (built on GitHub)" || { echo "::error::git commit failed (nothing to commit?)"; exit 1; }
           git stash -u || true
           git pull --rebase || { echo "::error::git pull --rebase failed"; exit 1; }
-          git push || { echo "::error::git push failed"; exit 1; }
+          # checkout@v7 keeps credentials in a temp-HOME config that later steps may not
+          # see - authenticate the push explicitly with the job token.
+          AUTH=$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 | tr -d '\r\n')
+          PUSH_OUT=$(git -c http.extraheader="AUTHORIZATION: basic $AUTH" push 2>&1) || { echo "::error::git push failed: $(printf '%s' "$PUSH_OUT" | tr '\n' ' ')"; exit 1; }
           echo "::notice::installer committed and pushed"
