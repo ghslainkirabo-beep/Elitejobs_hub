@@ -11,7 +11,7 @@
     "node": ">=20"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "1.6.0",
+    "@anthropic-ai/sdk": "1.22.0",
     "qrcode": "1.5.4",
     "unpdf": "1.8.1",
     "ws": "8.23.3"
