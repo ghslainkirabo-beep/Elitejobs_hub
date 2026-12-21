@@ -1,7 +1,7 @@
 // Vacancy flow — one vacancy walks a fixed line, and nobody's step opens before the step before it is finished:
 //   1 Starter states it (HR, or whoever Admin grants) → 2 Poster publishes it as an urgent job (Endover, pre-filled)
 //   → 3 Call Center calls everyone who applied, then approves (the post comes down) → 4 HR completes it
-//   (only "coming on site" people stay) → 5 Notices → Interview staff approve → 6 Upcoming (interviews, stage 2).
+//   (only “coming on site” people stay) → 5 Notices → Interview staff approve → 6 Upcoming (interviews, stage 2).
 // Who may take part is Admin's choice (grants). People without a grant only learn that vacancies exist — the details
 // never leave the server for them. Everything is kept for good: this file is the vacancy part of Elitejobs database.
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
@@ -19,11 +19,15 @@ module.exports = function ({ DATA_DIR, urgent, staffOf, stateOf, appendActivity,
   const who = p => ({ id: p.id, name: p.name, role: p.role });
   const ping = () => broadcast({ type: 'vflow' });
 
+  // Hook for urgent module (to break circular dependency)
+  let urgentHook = urgent;
+  function setUrgentHook(fn) { urgentHook = fn; }
+
   // ---------- rights (Admin decides; sensible defaults so HR can start on day one) ----------
   const isAdmin = p => p && p.role === 'admin' && !String(p.name).includes('@');
   // Grant power: every step of the life cycle is a power Admin gives to people, whatever their position.
   // Until Admin decides for someone, the job title gives the usual power (HR states and does the HR step, and so on).
-  const POWERS = ['start', 'post', 'cc', 'hr', 'int', 'rm', 'db'];
+  const POWERS = ['start', 'post', 'cc', 'hr', 'int', 'rm', 'db', 'organisations'];
   function powers(p) {                       // only what is written in the grants (used by Urgent hiring too)
     if (!p) return {};
     const u = rj(GR, { users: {} }).users[p.id] || {};
@@ -31,17 +35,18 @@ module.exports = function ({ DATA_DIR, urgent, staffOf, stateOf, appendActivity,
   }
   function rights(p) {
     if (!p) return { view: false };
-    if (isAdmin(p)) return { admin: true, start: true, rm: true, view: true, db: true, post: true, review: true, cc: true, hr: true, int: true };
+    if (isAdmin(p)) return { admin: true, start: true, rm: true, view: true, db: true, post: true, review: true, cc: true, hr: true, int: true, organisations: true };
     const g = rj(GR, { users: {}, unlocked: {} }), u = g.users[p.id] || {};
     const off = u.view === false;                                  // an older “no access” stays respected
     const pw = (k, def) => u[k] !== undefined ? !!u[k] : (!off && def);
     const start = pw('start', p.role === 'hr' || p.role === 'rcm'), cc = pw('cc', p.role === 'cc'), hr = pw('hr', p.role === 'hr'), int = pw('int', p.role === 'int'), rm = pw('rm', p.role === 'rcm');
     const db = !!u.db || (g.unlocked[p.id] || 0) > Date.now();
-    let post = false, review = false; try { const U = urgent.rights(p); post = !!U.post; review = !!U.review; } catch (e) {}
+    let post = false, review = false; try { const U = urgentHook.rights(p); post = !!U.post; review = !!U.review; } catch (e) {}
     if (u.post !== undefined) post = !!u.post;
     if (cc) review = true;
-    const view = start || rm || cc || hr || int || post || u.view === true;
-    return { start, post, cc, hr, int, rm, view, db, review };
+    const organisations = pw('organisations', false);  // only by explicit grant
+    const view = start || rm || cc || hr || int || post || u.view === true || organisations;
+    return { start, post, cc, hr, int, rm, view, db, review, organisations };
   }
   const needAdmin = p => { if (!isAdmin(p)) throw err('Only Admin can change who takes part in vacancies.', 403); };
 
@@ -325,7 +330,7 @@ module.exports = function ({ DATA_DIR, urgent, staffOf, stateOf, appendActivity,
 
   // ---------- Admin: grants ----------
   // the Grant power room: one row per person, one switch per step. Every change is written in Activity.
-  const POWER_NAME = { start: 'State a vacancy', post: 'Post the vacancy', cc: 'Call Center step', hr: 'HR step', int: 'Interviewer', rm: 'Recruitment manager', db: 'Elitejobs database' };
+  const POWER_NAME = { start: 'State a vacancy', post: 'Post the vacancy', cc: 'Call Center step', hr: 'HR step', int: 'Interviewer', rm: 'Recruitment manager', db: 'Elitejobs database', organisations: 'Employer & Partner review' };
   function grantsView(p) {
     needAdmin(p);
     const g = rj(GR, { users: {}, unlocked: {} });
@@ -779,5 +784,5 @@ module.exports = function ({ DATA_DIR, urgent, staffOf, stateOf, appendActivity,
     for (const s of v.shortlists || []) { try { const r = await urgent.remote('/api/hub/shortlist/' + encodeURIComponent(s.id)); const j = await r.json(); out.push({ ...s, until: j.until, people: j.people || [] }); } catch (e) { out.push({ ...s, err: 'Not reachable now' }); } }
     return { list: out };
   }
-  return { health, ocOpen, ocList, ocClaim, ocResult, hrOpen, session, rewind, rmApprove, remarks, draft, editVac, report, makeShortlist, shortlistAnswers, hrFilter, unscore, saveUp, pushUp, remove, powers, upcoming, startInt, addCand, score, absent, finish, results, push, callList, called, waiting, served, rights, mine, dailyTasks, dailyText, intPreview, intSend, intReports, irGet, dashboard, dbRoom, dbExport, list, create, claimPost, posted, callApprove, complete, intApprove, grantsView, setGrant, keysView, forge, revoke, unlock, dbList, kDay };
+  return { health, ocOpen, ocList, ocClaim, ocResult, hrOpen, session, rewind, rmApprove, remarks, draft, editVac, report, makeShortlist, shortlistAnswers, hrFilter, unscore, saveUp, pushUp, remove, powers, upcoming, startInt, addCand, score, absent, finish, results, push, callList, called, waiting, served, rights, mine, dailyTasks, dailyText, intPreview, intSend, intReports, irGet, dashboard, dbRoom, dbExport, list, create, claimPost, posted, callApprove, complete, intApprove, grantsView, setGrant, keysView, forge, revoke, unlock, dbList, kDay, setUrgentHook };
 };

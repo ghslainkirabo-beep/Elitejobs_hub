@@ -1,6 +1,6 @@
 {
   "name": "elitejobs-hub-server",
-  "version": "1.9.22",
+  "version": "1.9.20",
   "private": true,
   "description": "Elitejobs Hub engine for the always-on cloud server (same engine as the Windows app).",
   "main": "server.js",
@@ -14,6 +14,6 @@
     "@anthropic-ai/sdk": "1.6.0",
     "qrcode": "1.5.4",
     "unpdf": "1.8.1",
-    "ws": "8.23.3"
+    "ws": "8.22.1"
   }
 }

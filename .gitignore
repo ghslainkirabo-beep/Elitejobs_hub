@@ -1,4 +1,7 @@
 server/node_modules/
-desktop/node_modules/
-server/backups/
-server/access-*.log
+
+downloads/*.exe
+downloads/*.blockmap
+
+server/it-key.txt
+server/office-passcode.txt
