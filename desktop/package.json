@@ -16,7 +16,7 @@
     "electron-updater": "^6.8.11",
     "qrcode": "^1.5.4",
     "ws": "^8.23.3",
-    "unpdf": "3.1.0"
+    "unpdf": "1.8.1"
   },
   "build": {
     "appId": "com.elitejobsrwanda.hub",
