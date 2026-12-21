@@ -12,7 +12,7 @@
   "author": "Elitejobs Rwanda",
   "license": "ISC",
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.6.0",
+    "@anthropic-ai/sdk": "^1.22.0",
     "electron-updater": "^6.8.11",
     "qrcode": "^1.5.4",
     "ws": "^8.23.3",
