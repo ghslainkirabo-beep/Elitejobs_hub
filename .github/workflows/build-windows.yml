@@ -29,16 +29,20 @@ jobs:
       - name: Put it in downloads (keep this version and the one before)
         shell: bash
         run: |
-          cp "desktop/dist/Elitejobs-Hub-Setup-$V.exe" desktop/dist/latest.yml downloads/
+          echo "::notice::DIST: $(ls desktop/dist 2>/dev/null | tr '\n' ' ')"
+          cp "desktop/dist/Elitejobs-Hub-Setup-$V.exe" downloads/ || { echo "::error::cp exe failed (V=$V)"; exit 1; }
+          cp desktop/dist/latest.yml downloads/ || { echo "::error::cp latest.yml failed"; exit 1; }
           # electron-builder 26 no longer emits .blockmap for normal NSIS installers
           # (v24 did). Optional: electron-updater falls back to a full download.
           if [ -f "desktop/dist/Elitejobs-Hub-Setup-$V.exe.blockmap" ]; then
-            cp "desktop/dist/Elitejobs-Hub-Setup-$V.exe.blockmap" downloads/
+            cp "desktop/dist/Elitejobs-Hub-Setup-$V.exe.blockmap" downloads/ || { echo "::error::cp blockmap failed"; exit 1; }
           else
             echo "No blockmap produced (expected with electron-builder 26) - skipping"
           fi
           cd downloads && ls Elitejobs-Hub-Setup-*.exe | sort -V | head -n -2 | while read f; do rm -f "$f" "$f.blockmap"; done; cd ..
           git config user.name "Elitejobs Hub build"; git config user.email "build@elitejobsrwanda.com"
-          git add -A downloads && git commit -m "Windows installer $V (built on GitHub)"
+          git add -A downloads && git commit -m "Windows installer $V (built on GitHub)" || { echo "::error::git commit failed (nothing to commit?)"; exit 1; }
           git stash -u || true
-          git pull --rebase && git push
+          git pull --rebase || { echo "::error::git pull --rebase failed"; exit 1; }
+          git push || { echo "::error::git push failed"; exit 1; }
+          echo "::notice::installer committed and pushed"
