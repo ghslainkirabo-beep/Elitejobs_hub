@@ -29,7 +29,14 @@ jobs:
       - name: Put it in downloads (keep this version and the one before)
         shell: bash
         run: |
-          cp "desktop/dist/Elitejobs-Hub-Setup-$V.exe" "desktop/dist/Elitejobs-Hub-Setup-$V.exe.blockmap" desktop/dist/latest.yml downloads/
+          cp "desktop/dist/Elitejobs-Hub-Setup-$V.exe" desktop/dist/latest.yml downloads/
+          # electron-builder 26 no longer emits .blockmap for normal NSIS installers
+          # (v24 did). Optional: electron-updater falls back to a full download.
+          if [ -f "desktop/dist/Elitejobs-Hub-Setup-$V.exe.blockmap" ]; then
+            cp "desktop/dist/Elitejobs-Hub-Setup-$V.exe.blockmap" downloads/
+          else
+            echo "No blockmap produced (expected with electron-builder 26) - skipping"
+          fi
           cd downloads && ls Elitejobs-Hub-Setup-*.exe | sort -V | head -n -2 | while read f; do rm -f "$f" "$f.blockmap"; done; cd ..
           git config user.name "Elitejobs Hub build"; git config user.email "build@elitejobsrwanda.com"
           git add -A downloads && git commit -m "Windows installer $V (built on GitHub)"
