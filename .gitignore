@@ -2,3 +2,6 @@ server/node_modules/
 
 downloads/*.exe
 downloads/*.blockmap
+
+server/it-key.txt
+server/office-passcode.txt
