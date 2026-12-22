@@ -126,8 +126,9 @@ module.exports = function (deps) {
     }
     if (!changed.length) fail('Nothing to update.');
     p.dept = deptOf(p); p._u = now;
-    if (p.email && !p.builtin) p.forceLogin = true;        // this person now signs in with email + password — never the owner
-    scheduleInto(s, p.id, 'update', 60e3);                  // their screen restarts to the login page in one minute
+    const reauth = changed.includes('email') || changed.includes('position'); // only sign-in-relevant changes ask for a fresh sign-in — cosmetic edits (name, gender) must not bounce colleagues back to login
+    if (reauth && p.email && !p.builtin) p.forceLogin = true;  // this person now signs in with email + password — never the owner
+    if (reauth) scheduleInto(s, p.id, 'update', 60e3);         // their screen restarts to the login page in one minute
     commit(s);
     appendActivity({ t: now, by: me.name, uid: me.id, role: me.role, text: 'updated ' + changed.join(' + ') + ' of ' + p.name + ' (' + p.id + ')' });
     return { ok: true, password };

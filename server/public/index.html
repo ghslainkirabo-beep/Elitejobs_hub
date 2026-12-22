@@ -3447,7 +3447,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 @media(max-width:640px){.smbar{grid-template-columns:1fr}.smc{grid-template-columns:auto 1fr}.smrank{display:none}.smc .cvlk{grid-column:1/-1;justify-self:start}}
 </style>`);
 
-_render();boot();if(PREVIEW)previewStart();else if(!softResume()){let mv=null;try{mv=JSON.parse(LS.get('me-v1'))}catch(e){}if(mv&&mv.id&&mv.u&&R[mv.r]){ui.me={u:mv.u,r:mv.r,id:mv.id};ui.r=mv.r;ui.v=0;ui.anim=true;document.getElementById('gate').hidden=true;hideLogin();document.getElementById('app').style.visibility='visible';_render();setTimeout(registerMe,300)}else (function wi(){reachNote(true);ownerResume().then(res=>{if(res.ok){reachNote(false);return}const e=String(res.err||'');if(!res.status||res.status>=500||/reach the Hub/i.test(e)){setTimeout(wi,3000);return}reachNote(false);showLogin(e)}).catch(()=>setTimeout(wi,3000))})()}
+_render();boot();if(PREVIEW)previewStart();else if(!softResume()){let mv=null;try{mv=JSON.parse(LS.get('me-v1'))}catch(e){}if(mv&&mv.id&&mv.u&&R[mv.r]){ui.me={u:mv.u,r:mv.r,id:mv.id};ui.r=mv.r;ui.v=0;ui.anim=true;document.getElementById('gate').hidden=true;hideLogin();document.getElementById('app').style.visibility='visible';_render();setTimeout(registerMe,300)}else (function wi(){reachNote(true);ownerResume().then(res=>{if(res.ok){reachNote(false);return}const e=String(res.err||'');if(!res.status||res.status>=500||/reach the Hub/i.test(e)){setTimeout(wi,3000);return}reachNote(false);showLogin(/built-in member|only works on the Hub computer|no email yet/i.test(e)?'':e)}).catch(()=>setTimeout(wi,3000))})()}
 
 // ================= Staff page: email + password sign-in, members, devices, grants =================
 document.head.insertAdjacentHTML('beforeend', `<style>
@@ -3535,7 +3535,8 @@ function renderLogin(){
     ${LG.newPw?`<p class="lgerr" style="color:#31a95b;text-align:center">New password — copy it now, it shows once: <b style="user-select:all">${esc(LG.newPw)}</b></p>`:''}
     ${!LG.newPw&&/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)?`<p class="lgfoot"><button type="button" class="lnk" data-a="lgrecover">Forgot your password? Get a new one on this computer</button></p>`:''}
   </div>`;
-  if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;
+  if(matchMedia('(prefers-reduced-motion:reduce)').matches||LG._anim)return; // entrance plays once per opening — err/busy re-renders must not replay it (the card visibly "tries to float" again on every attempt)
+  LG._anim=true;
   box.querySelector('.lgcard').animate([{opacity:0,transform:'translateY(48px) scale(.97)'},{opacity:1,transform:'none'}],{duration:760,easing:'cubic-bezier(.22,1,.36,1)',fill:'backwards'});
   box.querySelector('.lglogo').animate([{opacity:0,transform:'scale(.35) rotate(-40deg)',filter:'blur(12px)'},{opacity:1,transform:'none',filter:'blur(0)'}],{duration:900,delay:100,easing:'cubic-bezier(.34,1.56,.64,1)',fill:'backwards'});
   box.querySelectorAll('.lgword span').forEach((s,i)=>s.animate([{opacity:0,transform:'translateY(16px)',filter:'blur(8px)'},{opacity:1,transform:'none',filter:'blur(0)'}],{duration:560,delay:320+i*40,easing:'cubic-bezier(.22,1,.36,1)',fill:'backwards'}));
@@ -3546,6 +3547,8 @@ function reachNote(on){const n=document.getElementById('reachnote');if(on){if(n)
 function showLogin(msg){
   if(!window.LG)window.LG={busy:false,err:'',pwShow:false,newPw:''};
   LG.busy=false;
+  LG._anim=false; // fresh entrance for this opening
+  try{document.querySelectorAll('.vfundo').forEach(x=>x.remove());const mg=document.getElementById('magiclogo');if(mg)mg.remove()}catch(e){} // leftovers from the workspace (undo pill, logo flight ghost) must never float over the login
   if(msg!==undefined&&msg!==null)LG.err=String(msg);
   const ap=document.getElementById('app');if(ap)ap.style.visibility='hidden';
   const g=document.getElementById('gate');if(g&&!g.hidden){g.hidden=true;const f=document.getElementById('gf');if(f)f.srcdoc='';}
@@ -3772,7 +3775,7 @@ Object.assign(A,{
     .then(({s,j})=>{LG.busy=false;if(s!=200||j.error){LG.err=j.error||('The Hub answered '+s+'. Try again.');renderLogin();haptic('error');return}LG.newPw=String(j.password||'');LG.pwShow=true;renderLogin();haptic('success');toast('New password created — copy it now')})
     .catch(e=>{LG.busy=false;LG.err=e.message;renderLogin();haptic('error')})},
  lgpwcopy(){if(!LG.newPw)return;navigator.clipboard.writeText(LG.newPw).then(()=>toast('Copied')).catch(()=>{})},
- lgrecover(){if(LG.busy)return;LG.busy=true;LG.err='';renderLogin();ownerResume().then(res=>{if(res.ok)return;LG.busy=false;LG.err=res.err||'Could not open the Hub on this computer.';renderLogin();haptic('error')})}
+
 });
 document.addEventListener('change',ev=>{
   const t=ev.target;if(!t.dataset||!t.dataset.spgrant)return;
