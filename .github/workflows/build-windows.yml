@@ -8,8 +8,8 @@ jobs:
   build:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 20
       - name: Bring in the server and the screen
@@ -28,10 +28,26 @@ jobs:
           npx electron-builder --win nsis --publish never
       - name: Put it in downloads (keep this version and the one before)
         shell: bash
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
-          cp "desktop/dist/Elitejobs-Hub-Setup-$V.exe" "desktop/dist/Elitejobs-Hub-Setup-$V.exe.blockmap" desktop/dist/latest.yml downloads/
+          echo "::notice::DIST: $(ls desktop/dist 2>/dev/null | tr '\n' ' ')"
+          cp "desktop/dist/Elitejobs-Hub-Setup-$V.exe" downloads/ || { echo "::error::cp exe failed (V=$V)"; exit 1; }
+          cp desktop/dist/latest.yml downloads/ || { echo "::error::cp latest.yml failed"; exit 1; }
+          # electron-builder 26 no longer emits .blockmap for normal NSIS installers
+          # (v24 did). Optional: electron-updater falls back to a full download.
+          if [ -f "desktop/dist/Elitejobs-Hub-Setup-$V.exe.blockmap" ]; then
+            cp "desktop/dist/Elitejobs-Hub-Setup-$V.exe.blockmap" downloads/ || { echo "::error::cp blockmap failed"; exit 1; }
+          else
+            echo "No blockmap produced (expected with electron-builder 26) - skipping"
+          fi
           cd downloads && ls Elitejobs-Hub-Setup-*.exe | sort -V | head -n -2 | while read f; do rm -f "$f" "$f.blockmap"; done; cd ..
           git config user.name "Elitejobs Hub build"; git config user.email "build@elitejobsrwanda.com"
-          git add -A downloads && git commit -m "Windows installer $V (built on GitHub)"
+          git add -A downloads && git commit -m "Windows installer $V (built on GitHub)" || { echo "::error::git commit failed (nothing to commit?)"; exit 1; }
           git stash -u || true
-          git pull --rebase && git push
+          git pull --rebase || { echo "::error::git pull --rebase failed"; exit 1; }
+          # checkout@v7 keeps credentials in a temp-HOME config that later steps may not
+          # see - authenticate the push explicitly with the job token.
+          AUTH=$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 | tr -d '\r\n')
+          PUSH_OUT=$(git -c http.extraheader="AUTHORIZATION: basic $AUTH" push 2>&1) || { echo "::error::git push failed: $(printf '%s' "$PUSH_OUT" | tr '\n' ' ')"; exit 1; }
+          echo "::notice::installer committed and pushed"
