@@ -2,3 +2,5 @@ server/node_modules/
 desktop/node_modules/
 server/backups/
 server/access-*.log
+server/it-key.txt
+server/office-passcode.txt

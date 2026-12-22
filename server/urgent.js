@@ -1,4 +1,4 @@
-// Urgent hiring — the Hub side.
+// Urgent hiring -- the Hub side.
 // • Admin grants two separate permissions per person: Post (publish urgent jobs to the
 //   website) and Review (see applicants, call them, record the outcome). Admin has both.
 // • Every minute the Hub collects new applications from the website's back-end, saves
@@ -7,7 +7,7 @@
 'use strict';
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
 
-module.exports = function makeUrgent({ DATA_DIR, loadState, broadcast, appendActivity, secEvent }) {
+module.exports = function makeUrgent({ DATA_DIR, loadState, broadcast, appendActivity, secEvent, vflow }) {
   const F = n => path.join(DATA_DIR, n);
   const GR = F('urgent-grants.json'), CFG = F('urgent-config.json'), APPS = F('urgent-apps.json'), PH = F('urgent-photos'), ASKS = F('abroad-asks.json');
   // the two chapters: Rwanda (Urgent hiring) and Abroad. A job or applicant is abroad when its country isn't Rwanda.
@@ -18,7 +18,7 @@ module.exports = function makeUrgent({ DATA_DIR, loadState, broadcast, appendAct
   const err = (m, code) => Object.assign(new Error(m), { code: code || 400 });
   const staff = () => ((loadState() || {}).staff || []);
   const person = id => staff().find(s => s.id === id);
-  const OUTCOMES = { 'no-answer': 'Didn’t pick up', 'not-available': 'Not available', 'not-interested': 'Not engaged', 'coming': 'Coming on site', 'member': 'Already a member' };
+  const OUTCOMES = { 'no-answer': "Didn't pick up", 'not-available': 'Not available', 'not-interested': 'Not engaged', 'coming': 'Coming on site', 'member': 'Already a member' };
 
   // ---------------- permissions ----------------
   let powerHook = null; const setPowerHook = f => { powerHook = f; };
@@ -32,8 +32,26 @@ module.exports = function makeUrgent({ DATA_DIR, loadState, broadcast, appendAct
     if (!p) throw err('Sign in on this device first.', 401);
     if (p.on === false) throw err('Your access is suspended.', 403);
     const r = rights(p);
-    if (!r[what]) throw err(what === 'admin' ? 'Only Admin can do this.' : 'Admin hasn’t given you this permission.', 403);
+    if (!r[what]) throw err(what === 'admin' ? 'Only Admin can do this.' : "Admin hasn't given you this permission.", 403);
     return r;
+  }
+  // Helper to check if person has organisations permission (via vflow rights) OR is Admin
+  function hasOrgsPermission(p) {
+    if (!p) return false;
+    const r = rights(p);
+    if (r.admin) return true;
+    try {
+      const vf = vflow ? vflow.rights(p) : { organisations: false };
+      return !!vf.organisations;
+    } catch (e) {
+      return false;
+    }
+  }
+  function needOrgs(p) {
+    if (!p) throw err('Sign in on this device first.', 401);
+    if (p.on === false) throw err('Your access is suspended.', 403);
+    if (!hasOrgsPermission(p)) throw err("Admin hasn't given you the organisations permission.", 403);
+    return rights(p);
   }
   function grantsView(p) {
     need(p, 'admin');
@@ -62,14 +80,58 @@ module.exports = function makeUrgent({ DATA_DIR, loadState, broadcast, appendAct
     if (site && !/^https?:\/\/[\w.-]+(:\d+)?$/.test(site)) throw err('Use the website address, like https://elitejobsrwanda.com');
     if (site) c.site = site;
     if (typeof b.token === 'string' && b.token.trim()) c.token = b.token.trim();
+    if (typeof b.signingSecret === 'string' && b.signingSecret.trim()) c.signingSecret = b.signingSecret.trim();
     c.lastError = ''; wj(CFG, c); setTimeout(sync, 50); return cfgView();
   }
   async function remote(p, opt = {}) {
-    const c = cfg(); if (!c.site || !c.token) throw err('The Hub isn’t connected to the website yet. Admin or IT can connect it in Urgent hiring → Website connection.', 409);
+    const c = cfg(); if (!c.site || !c.token) throw err("The Hub isn't connected to the website yet. Admin or IT can connect it in Urgent hiring → Website connection.", 409);
     const r = await fetch(c.site + p, { ...opt, headers: { Authorization: 'Bearer ' + c.token, ...(opt.headers || {}) }, signal: AbortSignal.timeout(20000) });
-    if (r.status === 401) throw err('The website refused the Hub’s key. Check the key in Website connection.', 502);
+    if (r.status === 401) throw err("The website refused the Hub's key. Check the key in Website connection.", 502);
     if (!r.ok) { let m = ''; try { m = (await r.json()).error; } catch (e) {} throw err(m || 'The website answered ' + r.status + '.', 502); }
     return r;
+  }
+  // ---------- HMAC signing for Hub → Website orgs polling ----------
+  const enc = new TextEncoder();
+  async function hmacSign(secret, timestamp, bodyText) {
+    const key = await crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+    const sig = await crypto.subtle.sign('HMAC', key, enc.encode(timestamp + '.' + bodyText));
+    return [...new Uint8Array(sig)].map(x => x.toString(16).padStart(2, '0')).join('');
+  }
+  async function pollOrganisations(p) {
+    needOrgs(p); // Admin or staff with organisations grant can poll
+    const c = cfg();
+    if (!c.site || !c.token) throw err("The Hub isn't connected to the website yet.", 409);
+    if (!c.signingSecret) throw err("Hub signing secret not configured. Set it in Urgent hiring → Website connection.", 409);
+
+    const now = Date.now();
+    const nonce = crypto.randomBytes(16).toString('hex');
+
+    // Poll organisations from the unified endpoint
+    const bodyText = JSON.stringify({ nonce, timestamp: now });
+    const signature = await hmacSign(c.signingSecret, now, bodyText);
+
+    let employers = [], partners = [];
+    try {
+      const res = await fetch(c.site + '/api/hub/orgs', {
+        method: 'GET',
+        headers: {
+          'Authorization': 'Bearer ' + c.token,
+          'X-Hub-Token': c.token,
+          'X-Hub-Signature': signature,
+          'X-Hub-Timestamp': String(now),
+          'Content-Type': 'application/json'
+        },
+        signal: AbortSignal.timeout(15000)
+      });
+      if (res.ok) {
+        const data = await res.json();
+        employers = (data.employers || []).map(e => ({ ...e, type: 'employer' }));
+        partners = (data.partners || []).map(p => ({ ...p, type: 'partner' }));
+      }
+    } catch (e) { /* ignore individual failures */ }
+
+    appendActivity({ t: now, by: p.name, uid: p.id, role: p.role, text: `polled organisations from website: ${employers.length} employers, ${partners.length} partners` });
+    return { employers, partners, polledAt: now };
   }
 
   // a small copy of a flyer for the website's urgent list (shown 64×80 there); the full flyer still opens when tapped.
@@ -112,7 +174,7 @@ module.exports = function makeUrgent({ DATA_DIR, loadState, broadcast, appendAct
         try {                                                  // one broken application must never block the ones behind it
           const dupOf = !have.some(x => x.id === a.id) && have.find(x => x.post === a.post && posKey(x) === posKey(a) && samePerson(x.data, a.data || {}));
           if (dupOf) {                                         // the same person applied to the same job again: kept once, logged
-            appendActivity({ t: Date.now(), by: 'Website', uid: '', role: 'web', text: `a repeat application from ${String((a.data && a.data.name) || 'someone').slice(0, 60)} for “${posName(a)}” was not added — they had already applied` });
+            appendActivity({ t: Date.now(), by: 'Website', uid: '', role: 'web', text: `a repeat application from ${String((a.data && a.data.name) || 'someone').slice(0, 60)} for "${posName(a)}" was not added -- they had already applied` });
           } else if (!have.some(x => x.id === a.id)) {
             const photos = [];
             for (let n = 0; n < 3; n++) {
@@ -137,7 +199,7 @@ module.exports = function makeUrgent({ DATA_DIR, loadState, broadcast, appendAct
           await remote(`/api/hub/apps/${encodeURIComponent(a.id)}/ack`, { method: 'POST' }); // the website deletes its copy
         } catch (e) { bad++; }
       }
-      const c2 = cfg(); c2.lastSync = Date.now(); c2.lastError = bad ? bad + ' application' + (bad > 1 ? 's' : '') + ' couldn’t be collected yet — trying again in a minute' : ''; wj(CFG, c2);
+      const c2 = cfg(); c2.lastSync = Date.now(); c2.lastError = bad ? bad + " application" + (bad > 1 ? 's' : '') + " couldn't be collected yet -- trying again in a minute" : ""; wj(CFG, c2);
       if (fresh.length) {
         broadcast({ type: 'urgent', kind: 'new', n: fresh.length, title: fresh[0].title });
         appendActivity({ t: Date.now(), by: 'Website', uid: '', role: 'web', text: `${fresh.length} new urgent-job application${fresh.length > 1 ? 's' : ''} arrived from the website` });
@@ -185,11 +247,17 @@ module.exports = function makeUrgent({ DATA_DIR, loadState, broadcast, appendAct
     if (!mine.length) throw err('Call at least one person in this position first.');
     const now = Date.now(); mine.forEach(a => { a.archivedAt = now; a.finishedBy = p.name; });
     wj(APPS, list);
-    appendActivity({ t: now, by: p.name, uid: p.id, role: p.role, text: `finished reviewing “${posName(mine[0])}” — ${mine.length} ${mine.length > 1 ? 'people' : 'person'} saved to Daily review and Urgent job data` });
+    appendActivity({ t: now, by: p.name, uid: p.id, role: p.role, text: `finished reviewing "${posName(mine[0])}" -- ${mine.length} ${mine.length > 1 ? 'people' : 'person'} saved to Daily review and Urgent job data` });
     broadcast({ type: 'urgent', kind: 'apps' }); return { ok: true, n: mine.length };
   }
 
   // ---------------- posts (published from the Hub to the website) ----------------
+  // Closed vacancies the website still keeps for 90 days: same permission as the live list (Post or Review, Admin has both). Read-only.
+  async function archive(p, where) {
+    const r = rights(p); if (!r.post && !r.review) need(p, 'post');
+    const { posts } = await (await remote('/api/hub/posts?archive=1')).json();
+    return { posts: posts.filter(x => !x.removed && x.expires <= Date.now() && inWhere(x, where)).sort((a, b) => b.expires - a.expires) };
+  }
   async function posts(p, where) {
     const r = rights(p); if (!r.post && !r.review) need(p, 'post');
     const { posts, waiting } = await (await remote('/api/hub/posts')).json();
@@ -199,15 +267,15 @@ module.exports = function makeUrgent({ DATA_DIR, loadState, broadcast, appendAct
   async function publish(p, b) {
     need(p, 'post');
     const title = String(b.title || '').trim();
-    if (title.length < 3) throw err('Give the job a short title, like “5 waiters for tonight”.');
+    if (title.length < 3) throw err('Give the job a short title, like "5 waiters for tonight".');
     const hours = Math.max(1, Math.min(24 * 30, Number(b.hours) || 0));
     const expires = b.until ? Date.parse(b.until) : Date.now() + hours * 36e5;
     if (!(expires > Date.now() + 10 * 6e4)) throw err('Choose when this post should end (at least 10 minutes from now).');
     let body;
-    if (b.kind === 'card') {                                   // “Endover”: a full job description shown as a liquid card
+    if (b.kind === 'card') {                                   // "Endover": a full job description shown as a liquid card
       const m = b.meta || {};
       if (!String(m.loc || '').trim()) throw err('Add where the job is.');
-      if (Number(m.salMin) && Number(m.salMax) && Number(m.salMin) > Number(m.salMax)) throw err('The lowest pay can’t be higher than the highest pay.');
+      if (Number(m.salMin) && Number(m.salMax) && Number(m.salMin) > Number(m.salMax)) throw err("The lowest pay can't be higher than the highest pay.");
       body = { kind: 'card', title, tpl: String(b.tpl || 'gen'), meta: m, expires, by: p.name, rules: rulesOf(b.rules), country: ctryOf(b.country || m.country) };
     } else {                                                   // classic: a flyer photo
       const m = /^data:(image\/(?:jpeg|png|webp));base64,(.+)$/.exec(String(b.image || ''));
@@ -219,7 +287,7 @@ module.exports = function makeUrgent({ DATA_DIR, loadState, broadcast, appendAct
     if (cap) body.cap = cap;                                   // the website stops taking applications at this number
     const r = await remote('/api/hub/posts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     const j = await r.json();
-    appendActivity({ t: Date.now(), by: p.name, uid: p.id, role: p.role, text: `published the urgent job “${title}” on the website${b.kind === 'card' ? ' (job card)' : ''}${cap ? ', limit ' + cap + ' applicants' : ''}${body.country !== 'RW' ? ' — abroad, ' + body.country : ''} (ends ${new Date(expires).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })})` });
+    appendActivity({ t: Date.now(), by: p.name, uid: p.id, role: p.role, text: `published the urgent job "${title}" on the website${b.kind === 'card' ? ' (job card)' : ''}${cap ? ', limit ' + cap + ' applicants' : ''}${body.country !== 'RW' ? ' -- abroad, ' + body.country : ''} (ends ${new Date(expires).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })})` });
     broadcast({ type: 'urgent', kind: 'posts' });
     return j;
   }
@@ -232,7 +300,7 @@ module.exports = function makeUrgent({ DATA_DIR, loadState, broadcast, appendAct
     const body = {};
     if (b.title !== undefined) { body.title = String(b.title).trim().slice(0, 80); if (body.title.length < 3) throw err('Give the job a short title.'); }
     if (b.until) { body.expires = Date.parse(b.until); if (!(body.expires > Date.now() + 6e4)) throw err('Choose an end time in the future.'); }
-    if (b.meta) { const m = b.meta; if (Number(m.salMin) && Number(m.salMax) && Number(m.salMin) > Number(m.salMax)) throw err('The lowest pay can’t be higher than the highest pay.'); body.meta = { salMin: Number(m.salMin) || 0, salMax: Number(m.salMax) || 0, loc: String(m.loc || ''), desc: String(m.desc || ''), ...(m.cur ? { cur: String(m.cur).toUpperCase().slice(0, 3) } : {}) }; }
+    if (b.meta) { const m = b.meta; if (Number(m.salMin) && Number(m.salMax) && Number(m.salMin) > Number(m.salMax)) throw err("The lowest pay can\'t be higher than the highest pay."); body.meta = { salMin: Number(m.salMin) || 0, salMax: Number(m.salMax) || 0, loc: String(m.loc || ''), desc: String(m.desc || ''), ...(m.cur ? { cur: String(m.cur).toUpperCase().slice(0, 3) } : {}) }; }
     if (Array.isArray(b.photos)) {   // change the job's photos (up to 2, kept on our website); the rest of the job stays as it is
       const L = b.photos.map(String).filter(u => /^\/api\/media\/[a-z0-9]{6,40}$/.test(u)).slice(0, 2); if (!L.length) throw err('Choose at least one photo.');
       body.meta = { ...(body.meta || {}), photos: L, credit: (Array.isArray(b.credit) ? b.credit : []).map(x => String(x || '').slice(0, 60)).slice(0, 2) };
@@ -242,8 +310,8 @@ module.exports = function makeUrgent({ DATA_DIR, loadState, broadcast, appendAct
     if (b.rules) body.rules = rulesOf(b.rules);
     if (b.cap !== undefined) body.cap = Math.max(0, Math.min(500, parseInt(b.cap, 10) || 0));
     const r = await remote(`/api/hub/posts/${encodeURIComponent(id)}/edit`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-    const j = await r.json().catch(() => ({})); if (!r.ok) throw err(j.error || 'The website didn’t accept the change.');
-    appendActivity({ t: Date.now(), by: p.name, uid: p.id, role: p.role, text: `edited the urgent job “${body.title || id}” on the website${body.expires ? ' (now ends ' + new Date(body.expires).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' }) + ')' : ''}` });
+    const j = await r.json().catch(() => ({})); if (!r.ok) throw err(j.error || "The website didn't accept the change.");
+    appendActivity({ t: Date.now(), by: p.name, uid: p.id, role: p.role, text: `edited the urgent job "${body.title || id}" on the website${body.expires ? ' (now ends ' + new Date(body.expires).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' }) + ')' : ''}` });
     broadcast({ type: 'urgent', kind: 'posts' });
     return j;
   }
@@ -251,7 +319,7 @@ module.exports = function makeUrgent({ DATA_DIR, loadState, broadcast, appendAct
   function doc(p, id, k) {
     need(p, 'review');
     const a = rj(APPS, []).find(x => x.id === id), name = a && (a.docs || {})[k];
-    if (!name) throw err('That document isn’t available any more.', 404);
+    if (!name) throw err("That document isn't available any more.", 404);
     appendActivity({ t: Date.now(), by: p.name, uid: p.id, role: p.role, text: `opened the ${k === 'cv' ? 'CV' : 'diploma'} of ${String(a.data.name || 'an applicant').slice(0, 60)} (urgent job)` });
     const ext = name.split('.').pop();
     return { file: path.join(PH, name), name: `${String(a.data.name || 'applicant').replace(/[^\w .-]/g, '').trim() || 'applicant'} ${k === 'cv' ? 'CV' : 'diploma'}.${ext}`, type: { pdf: 'application/pdf', doc: 'application/msword', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', png: 'image/png', webp: 'image/webp' }[ext] || 'image/jpeg' };
@@ -266,7 +334,7 @@ module.exports = function makeUrgent({ DATA_DIR, loadState, broadcast, appendAct
 
   // ---------------- applicants ----------------
   // only what the screen needs, never the whole archive at once:
-  //   live — since the last 17:00 (New applicants + Called); day — one date in Daily review; data — saved results (Job data)
+  //   live -- since the last 17:00 (New applicants + Called); day -- one date in Daily review; data -- saved results (Job data)
   const light = a => ({ ...a, photos: a.photos.length, docs: Object.keys(a.docs || {}), day: kDay(applied(a)) });
   function apps(p, q = {}) {
     need(p, 'review'); tidy();
@@ -282,16 +350,16 @@ module.exports = function makeUrgent({ DATA_DIR, loadState, broadcast, appendAct
   function photo(p, id, n) {
     need(p, 'review');
     const a = rj(APPS, []).find(x => x.id === id), name = a && a.photos[Number(n)];
-    if (!name) throw err('That photo isn’t available any more.', 404);
+    if (!name) throw err("That photo isn't available any more.", 404);
     return { file: path.join(PH, name), type: name.endsWith('png') ? 'image/png' : name.endsWith('webp') ? 'image/webp' : 'image/jpeg' };
   }
   function outcome(p, b) {
     need(p, 'review');
     if (!OUTCOMES[b.outcome]) throw err('Choose what happened on the call.');
-    const list = rj(APPS, []), a = list.find(x => x.id === b.id); if (!a) throw err('That candidate isn’t in the list any more.', 404);
+    const list = rj(APPS, []), a = list.find(x => x.id === b.id); if (!a) throw err("That candidate isn't in the list any more.", 404);
     Object.assign(a, { status: 'done', outcome: b.outcome, note: String(b.note || '').slice(0, 400), reviewer: p.name, reviewerId: p.id, reviewedAt: Date.now(), archivedAt: 0 });
     wj(APPS, list);
-    appendActivity({ t: Date.now(), by: p.name, uid: p.id, role: p.role, text: `called ${a.data.name} about “${posName(a)}”: ${OUTCOMES[b.outcome]}` });
+    appendActivity({ t: Date.now(), by: p.name, uid: p.id, role: p.role, text: `called ${a.data.name} about "${posName(a)}": ${OUTCOMES[b.outcome]}` });
     broadcast({ type: 'urgent', kind: 'apps' });
     return { ok: true };
   }
@@ -301,19 +369,28 @@ module.exports = function makeUrgent({ DATA_DIR, loadState, broadcast, appendAct
     a.status = 'new'; a.reopenedBy = p.name; a.archivedAt = 0; wj(APPS, list); broadcast({ type: 'urgent', kind: 'apps' }); return { ok: true };
   }
   // Admin's decision (Nov 2026): the whole job journey runs in the Vacancy life cycle. The Urgent hiring room stays (nothing deleted),
-  // but it is locked and blurred; the life cycle still opens its Post and Call steps here. Admin or IT can reopen it — and it is logged.
+  // but it is locked and blurred; the life cycle still opens its Post and Call steps here. Admin or IT can reopen it -- and it is logged.
   const ROOM = F('urgent-room.json');
   const room = () => Object.assign({ closed: true }, rj(ROOM, {}));
   function setRoom(p, closed, viaIT) {
     if (!viaIT) need(p, 'admin');
     const r = { closed: !!closed, by: (p && p.name) || 'IT', t: Date.now() }; wj(ROOM, r);
-    appendActivity({ t: r.t, by: r.by, uid: (p && p.id) || '', role: (p && p.role) || 'it', text: closed ? 'locked the Urgent hiring room — everything now runs in the Vacancy life cycle' : 'opened the Urgent hiring room again' });
+    appendActivity({ t: r.t, by: r.by, uid: (p && p.id) || '', role: (p && p.role) || 'it', text: closed ? 'locked the Urgent hiring room -- everything now runs in the Vacancy life cycle' : 'opened the Urgent hiring room again' });
     broadcast({ type: 'urgent', kind: 'room' }); return r;
   }
   function me(p) {
-    const r = rights(p), list = r.review ? rj(APPS, []) : [];
+    const r = rights(p);
+    // Include organisations permission from vflow
+    let orgs = false;
+    try {
+      const vf = vflow ? vflow.rights(p) : { organisations: false };
+      orgs = !!vf.organisations;
+    } catch (e) {
+      orgs = false;
+    }
+    const list = r.review ? rj(APPS, []) : [];
     const cut = cutoff(); const fresh = list.filter(a => a.status === 'new' && isLive(a, cut));
-    return { ...r, newCount: fresh.filter(a => !isAbroad(a)).length, newAbroad: fresh.filter(isAbroad).length, asksNew: r.review ? rj(ASKS, []).filter(a => a.status !== 'done').length : 0, connection: (r.admin || r.post || r.review) ? cfgView() : null, outcomes: OUTCOMES, room: room() };
+    return { ...r, organisations: orgs, newCount: fresh.filter(a => !isAbroad(a)).length, newAbroad: fresh.filter(isAbroad).length, asksNew: r.review ? rj(ASKS, []).filter(a => a.status !== 'done').length : 0, connection: (r.admin || r.post || r.review) ? cfgView() : null, outcomes: OUTCOMES, room: room() };
   }
   function report(p) {
     need(p, 'admin');
@@ -329,19 +406,171 @@ module.exports = function makeUrgent({ DATA_DIR, loadState, broadcast, appendAct
   }
   // ---------------- Abroad enquiries: people who want work in a country abroad ----------------
   function asks(p) { need(p, 'review'); return { asks: rj(ASKS, []).sort((a, b) => b.created - a.created) } }
-  const ASK_OUT = { called: 'Called — waiting for a job there', noanswer: 'Didn’t answer', placed: 'Matched to a job abroad', notnow: 'Not interested now' };
+  const ASK_OUT = { called: 'Called -- waiting for a job there', noanswer: "Didn't answer", placed: 'Matched to a job abroad', notnow: 'Not interested now' };
   function askSet(p, b) {
-    need(p, 'review'); const list = rj(ASKS, []), a = list.find(x => x.id === b.id); if (!a) throw err('That enquiry isn’t in the list any more.', 404);
+    need(p, 'review'); const list = rj(ASKS, []), a = list.find(x => x.id === b.id); if (!a) throw err("That enquiry isn't in the list any more.", 404);
     if (b.reopen) Object.assign(a, { status: 'new', outcome: '', reviewer: '', reviewedAt: 0 });
     else { if (!ASK_OUT[b.outcome]) throw err('Choose what happened on the call.'); Object.assign(a, { status: 'done', outcome: b.outcome, note: String(b.note || '').slice(0, 400), reviewer: p.name, reviewedAt: Date.now() }); }
     wj(ASKS, list); appendActivity({ t: Date.now(), by: p.name, uid: p.id, role: p.role, text: b.reopen ? `moved the Abroad enquiry of ${a.name} back to New` : `called ${a.name} about work in ${a.country}: ${ASK_OUT[b.outcome]}` });
     broadcast({ type: 'abroad', kind: 'asks' }); return { ok: true };
   }
   function askDel(p, id) {
-    need(p, 'admin'); const list = rj(ASKS, []), a = list.find(x => x.id === id); if (!a) throw err('That enquiry isn’t in the list any more.', 404);
+    need(p, 'admin'); const list = rj(ASKS, []), a = list.find(x => x.id === id); if (!a) throw err("That enquiry isn't in the list any more.", 404).
     wj(ASKS, list.filter(x => x.id !== id)); appendActivity({ t: Date.now(), by: p.name, uid: p.id, role: p.role, text: `deleted the Abroad enquiry of ${a.name} (${a.country})` });
     broadcast({ type: 'abroad', kind: 'asks' }); return { ok: true };
   }
-  return { room, setRoom, siteOf: () => cfg().site || '', setPowerHook, asks, askSet, askDel, rights, me, grantsView, setGrant, cfgView, setCfg, sync, posts, publish, removePost, editPost, doc, apps, photo, outcome, reopen, finish, report, need, remote,
-    allApps: () => rj(APPS, []), filePath: n => path.join(PH, path.basename(String(n))) };
+
+  // ---------------- Organisation polling & decisions (Employer & Partner review) ----------------
+  // HMAC signing for decisions (approve/reject/suspend)
+  async function orgDecision(p, b) {
+    needOrgs(p); // Admin or staff with organisations grant can make decisions
+    const c = cfg();
+    if (!c.site || !c.token) throw err("The Hub isn't connected to the website yet.", 409);
+    if (!c.signingSecret) throw err('Hub signing secret not configured.', 409);
+
+    const { nonce, action, note, entity_id, entity_type } = b;
+    if (!nonce || typeof nonce !== 'string' || nonce.length < 8 || nonce.length > 64) throw err('Invalid nonce.');
+    if (!['approve', 'reject', 'suspend'].includes(action)) throw err('Invalid action.');
+    const entityId = String(entity_id || '').trim().slice(0, 40);
+    if (!entityId) throw err('Missing entity_id.');
+    const entityType = entity_type === 'partner' ? 'partner' : 'employer';
+
+    const now = Date.now();
+    // Include staff info in the signed payload
+    const bodyText = JSON.stringify({
+      nonce,
+      action,
+      note,
+      entity_id: entityId,
+      entity_type: entityType,
+      timestamp: now,
+      staff_id: p.id,
+      staff_name: p.name,
+      staff_role: p.role
+    });
+    const signature = await hmacSign(c.signingSecret, now, bodyText);
+
+    // Use the unified website endpoint
+    const endpoint = '/api/hub/orgs/decision';
+    try {
+      const res = await fetch(c.site + endpoint, {
+        method: 'POST',
+        headers: {
+          'Authorization': 'Bearer ' + c.token,
+          'X-Hub-Token': c.token,
+          'X-Hub-Signature': signature,
+          'X-Hub-Timestamp': String(now),
+          'Content-Type': 'application/json'
+        },
+        body: bodyText,
+        signal: AbortSignal.timeout(15000)
+      });
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({ error: 'Decision failed' }));
+        throw err(j.error || 'Decision failed', res.status);
+      }
+      appendActivity({ t: now, by: p.name, uid: p.id, role: p.role, text: `${action}d ${entityType} ${entityId} on website` });
+
+      // Auto-trigger CRM sync when employer is approved
+      if (entityType === 'employer' && action === 'approve') {
+        try {
+          await syncEmployerToCrm(p, entityId);
+        } catch (syncErr) {
+          // Log the sync error but don't fail the decision
+          appendActivity({ t: Date.now(), by: 'System', uid: '', role: 'sys', text: `CRM auto-sync failed for employer ${entityId}: ${syncErr.message}` });
+        }
+      }
+
+      return { ok: true };
+    } catch (e) {
+      if (e.code) throw e;
+      throw err('Failed to send decision to website: ' + e.message, 502);
+    }
+  }
+
+  // Automatic CRM sync when employer is approved (using stable deduplication key)
+  async function syncEmployerToCrm(p, entityId) {
+    needOrgs(p);
+    const c = cfg();
+    if (!c.site || !c.token) throw err("The Hub isn't connected to the website yet.", 409);
+    if (!c.signingSecret) throw err('Hub signing secret not configured.', 409);
+
+    // Fetch the employer details from website using the unified endpoint
+    const now = Date.now();
+    const nonce = crypto.randomBytes(16).toString('hex');
+    const bodyText = JSON.stringify({ nonce, timestamp: now });
+    const signature = await hmacSign(c.signingSecret, now, bodyText);
+
+    try {
+      const res = await fetch(c.site + '/api/hub/orgs?status=approved', {
+        method: 'GET',
+        headers: {
+          'Authorization': 'Bearer ' + c.token,
+          'X-Hub-Token': c.token,
+          'X-Hub-Signature': signature,
+          'X-Hub-Timestamp': String(now),
+          'Content-Type': 'application/json'
+        },
+        signal: AbortSignal.timeout(15000)
+      });
+      if (!res.ok) throw err('Failed to fetch approved employers', 502);
+      const data = await res.json();
+      const employers = (data.employers || []).map(e => ({ ...e, type: 'employer' }));
+
+      // Find the specific employer that was just approved
+      const employer = employers.find(e => e.id === entityId);
+      if (!employer) return { ok: true, synced: false, reason: 'Employer not found in approved list' };
+
+      // Sync to Hub CRM using stable deduplication key (normalized name)
+      const clientsModule = require('./clients.js')({ DATA_DIR, subsMoney: m => 0, rightsOf: () => ({ rm: true, admin: true }), appendActivity, broadcast });
+      // We'll create/update the CRM record using normalized name matching
+      const norm = name => String(name || '').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9 ]+/g, ' ').replace(/\b(ltd|limited|plc|sarl|sa|co|company|inc|group|the|rwanda|rw|kigali branch)\b/g, ' ').replace(/\s+/g, ' ').trim();
+      const employerNorm = norm(employer.company || employer.name);
+
+      // Check if employer already exists in CRM
+      const crmList = clientsModule.list({ role: 'admin', name: 'Admin', id: 'admin' });
+      let existing = crmList.list.find(c => norm(c.name) === employerNorm);
+
+      if (existing) {
+        // Update existing
+        clientsModule.upsert({ role: 'admin', name: 'Admin', id: 'admin' }, {
+          id: existing.id,
+          name: employer.company || employer.name,
+          sector: '',
+          area: '',
+          address: '',
+          phone: employer.phone || '',
+          email: employer.email || '',
+          web: '',
+          tin: '',
+          about: 'Auto-synced from website approval',
+          aka: [],
+          contacts: [{ name: employer.contact || employer.name, role: '', phone: employer.phone || '', email: employer.email || '' }]
+        });
+        return { ok: true, synced: true, updated: true, employerId: existing.id };
+      } else {
+        // Create new
+        const result = clientsModule.upsert({ role: 'admin', name: 'Admin', id: 'admin' }, {
+          name: employer.company || employer.name,
+          sector: '',
+          area: '',
+          address: '',
+          phone: employer.phone || '',
+          email: employer.email || '',
+          web: '',
+          tin: '',
+          about: 'Auto-synced from website approval',
+          aka: [],
+          contacts: [{ name: employer.contact || employer.name, role: '', phone: employer.phone || '', email: employer.email || '' }]
+        });
+        return { ok: true, synced: true, created: true, employerId: result.id };
+      }
+    } catch (e) {
+      if (e.code) throw e;
+      throw err('CRM sync failed: ' + e.message, 502);
+    }
+  }
+  return { room, setRoom, siteOf: () => cfg().site || '', setPowerHook, asks, askSet, askDel, rights, me, grantsView, setGrant, cfgView, setCfg, sync, posts, archive, publish, removePost, editPost, doc, apps, photo, outcome, reopen, finish, report, need, remote, needOrgs, hasOrgsPermission,
+    allApps: () => rj(APPS, []), filePath: n => path.join(PH, path.basename(String(n))),
+    pollOrganisations, orgDecision, syncEmployerToCrm };
 };

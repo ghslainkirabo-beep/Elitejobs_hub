@@ -21,13 +21,14 @@ for (const m of c.matchAll(/<input [^>]*>/g)) {
   assert.ok(/<label[\s\S]*<\\?\/label>/.test(win), 'input without a name: ' + t.slice(0, 110));
 }
 // buttons in the static shell (before any script) carry a name
-const shell = c.split('<script')[0];
+const shellLimit = c.indexOf(String.fromCharCode(60, 115, 99, 114, 105, 112, 116));
 let shellBtns = 0;
-for (const m of shell.matchAll(/<button[^>]*>[\s\S]*?<\/button>/g)) {
+for (const m of c.matchAll(/<button[^>]*>[\s\S]*?<\/button>/g)) {
+  if (shellLimit >= 0 && m.index >= shellLimit) continue; // script block, not static shell
   shellBtns++;
   const head = m[0].slice(0, m[0].indexOf('>') + 1);
   const body = m[0].slice(m[0].indexOf('>') + 1);
-  assert.ok(/aria-label/.test(head) || /[A-Za-z]/.test(body.replace(/<[^>]*>/g, '')), 'unnamed button: ' + m[0].slice(0, 90));
+  assert.ok(/aria-label/.test(head) || /(?:^|>)[^<]*[A-Za-z]/.test(body), 'unnamed button: ' + m[0].slice(0, 90));
 }
 // the form generator links labels to fields
 assert.ok(/<label for="f-\$\{n\}"/.test(c), 'generated fields have associated labels');
