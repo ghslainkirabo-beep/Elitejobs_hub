@@ -493,7 +493,7 @@ function readBody(req, limit, cb) {
 }
 const send = (res, code, body, type) => {
   res.writeHead(code, { 'Content-Type': type || 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
-  res.end(body); // lgtm[js/stack-trace-exposure]
+  res.end(body);
   if (ACCESS_ON && res.req && String(res.req.url || '').startsWith('/api/')) {
     try { fs.appendFileSync(accFile(), new Date().toISOString() + ' ' + (res.req.socket && res.req.socket.remoteAddress || '') + ' ' + res.req.method + ' ' + res.req.url + ' ' + code + ' ' + (Date.now() - (res.req._t0 || Date.now())) + 'ms\n'); } catch (e) {}
   }
@@ -503,7 +503,7 @@ function jsonBody(req, res, limit, fn) {
   readBody(req, limit, async buf => {
     let b; try { b = JSON.parse(buf.toString('utf8') || '{}'); } catch (e) { return json(res, 400, { error: 'Bad request.' }); }
     try { json(res, 200, await fn(b)); }
-    catch (e) { json(res, 400, { error: e.message || String(e) }); }
+    catch (e) { json(res, 400, { error: e && e.message ? e.message : 'Something went wrong.' }); }
   });
 }
 function snapshot(s) {
@@ -619,7 +619,7 @@ const server = http.createServer((req, res) => {
   // ---- regular jobs on the website (identity = trusted device; permission = Admin's Publish grant) ----
   if (p.startsWith('/api/webjobs')) {
     const me = whoFrom(req);
-    const run = fn => Promise.resolve().then(fn).then(r => json(res, 200, r)).catch(e => json(res, e.code >= 400 && e.code < 600 ? e.code : 400, { error: e.message || String(e) }));
+    const run = fn => Promise.resolve().then(fn).then(r => json(res, 200, r)).catch(e => json(res, e.code >= 400 && e.code < 600 ? e.code : 400, { error: e && e.message ? e.message : 'Something went wrong.' }));
     if (p === '/api/webjobs' && !post) return run(() => webjobs.list(me));
     // opening jobs are built into the website's code; the Hub only publishes urgent jobs
     if ((p === '/api/webjobs/save' || p === '/api/webjobs/close') && post) return json(res, 410, { error: 'Opening jobs are built into the website now. Publish urgent jobs from Urgent hiring.' });
@@ -629,7 +629,7 @@ const server = http.createServer((req, res) => {
   // ---- Reminders that chase for you (identity = trusted device; each list shows only what that person may see) ----
   if (p === '/api/reminders' || p === '/api/reminders/act') {
     const me = whoFrom(req);
-    const run = fn => Promise.resolve().then(fn).then(r => json(res, 200, r)).catch(e => json(res, e.code >= 400 && e.code < 600 ? e.code : 400, { error: e.message || String(e) }));
+    const run = fn => Promise.resolve().then(fn).then(r => json(res, 200, r)).catch(e => json(res, e.code >= 400 && e.code < 600 ? e.code : 400, { error: e && e.message ? e.message : 'Something went wrong.' }));
     if (p === '/api/reminders' && !post) return run(() => reminders.build(me));
     if (p === '/api/reminders/act' && post) return readBody(req, 1e4, buf => run(() => reminders.act(me, JSON.parse(buf.toString() || '{}'))));
     return send(res, 405, '');
@@ -638,7 +638,7 @@ const server = http.createServer((req, res) => {
   // ---- Open jobs inquiry (website "Message us" → rooms → SMS reply). Identity = trusted device; rooms = Admin's grant per position ----
   if (p.startsWith('/api/inq/')) {
     const me = whoFrom(req), q = url.searchParams;
-    const run = fn => Promise.resolve().then(fn).then(r => json(res, 200, r)).catch(e => json(res, e.code >= 400 && e.code < 600 ? e.code : 400, { error: e.message || String(e) }));
+    const run = fn => Promise.resolve().then(fn).then(r => json(res, 200, r)).catch(e => json(res, e.code >= 400 && e.code < 600 ? e.code : 400, { error: e && e.message ? e.message : 'Something went wrong.' }));
     const body = fn => readBody(req, 1e4, buf => run(() => fn(JSON.parse(buf.toString() || '{}'))));
     const smsWho = () => { if (hasIT(req)) return { name: 'IT', role: 'it' }; if (me && inquiries.isAdmin(me)) return me; throw Object.assign(new Error('Only Admin or IT can change the SMS settings.'), { code: 403 }); };
     if (p === '/api/inq/me') return run(() => inquiries.me(me));
@@ -661,7 +661,7 @@ const server = http.createServer((req, res) => {
   // ---- Job seeker subscriptions (the application limit). Desk = Admin, Front Desk, Reception; settings + plans = Admin ----
   if (p.startsWith('/api/members/')) {
     const me = whoFrom(req), q = url.searchParams;
-    const run = fn => Promise.resolve().then(fn).then(r => json(res, 200, r)).catch(e => json(res, e.code >= 400 && e.code < 600 ? e.code : 400, { error: e.message || String(e) }));
+    const run = fn => Promise.resolve().then(fn).then(r => json(res, 200, r)).catch(e => json(res, e.code >= 400 && e.code < 600 ? e.code : 400, { error: e && e.message ? e.message : 'Something went wrong.' }));
     if (!me) return json(res, 401, { error: 'Sign in first.' });
     if (p === '/api/members/me') return run(() => ({ may: members.may(me) }));
     if (p === '/api/members/view') return run(() => members.view(me, { q: q.get('q') || '' }));
@@ -671,7 +671,7 @@ const server = http.createServer((req, res) => {
   // ---- CV payments: Admin, and the people Admin gives the room ----
   if (p.startsWith('/api/cvpays/')) {
     const me = whoFrom(req), q = url.searchParams;
-    const run = fn => Promise.resolve().then(fn).then(r => json(res, 200, r)).catch(e => json(res, e.code >= 400 && e.code < 600 ? e.code : 400, { error: e.message || String(e) }));
+    const run = fn => Promise.resolve().then(fn).then(r => json(res, 200, r)).catch(e => json(res, e.code >= 400 && e.code < 600 ? e.code : 400, { error: e && e.message ? e.message : 'Something went wrong.' }));
     const body = fn => readBody(req, 2e4, buf => run(() => fn(JSON.parse(buf.toString() || '{}'))));
     if (!me) return json(res, 401, { error: 'Sign in first.' });
     if (p === '/api/cvpays/me') return run(() => ({ may: cvpays.may(me), admin: me.role === 'admin' && !String(me.name).includes('@') }));
@@ -683,7 +683,7 @@ const server = http.createServer((req, res) => {
   }
   if (p.startsWith('/api/subs/')) {
     const me = whoFrom(req), q = url.searchParams;
-    const run = fn => Promise.resolve().then(fn).then(r => json(res, 200, r)).catch(e => json(res, e.code >= 400 && e.code < 600 ? e.code : 400, { error: e.message || String(e) }));
+    const run = fn => Promise.resolve().then(fn).then(r => json(res, 200, r)).catch(e => json(res, e.code >= 400 && e.code < 600 ? e.code : 400, { error: e && e.message ? e.message : 'Something went wrong.' }));
     const body = fn => readBody(req, 2e4, buf => run(() => fn(JSON.parse(buf.toString() || '{}'))));
     if (!me) return json(res, 401, { error: 'Sign in first.' });
     if (p === '/api/subs/me') return run(() => ({ desk: subs.desk(me) }));
@@ -700,7 +700,7 @@ const server = http.createServer((req, res) => {
   // ---- Employers (CRM) + the private ledger (real Admin only). Identity = trusted device ----
   if (p.startsWith('/api/crm/')) {
     const me = whoFrom(req), q = url.searchParams;
-    const run = fn => Promise.resolve().then(fn).then(r => json(res, 200, r)).catch(e => json(res, e.code >= 400 && e.code < 600 ? e.code : 400, { error: e.message || String(e) }));
+    const run = fn => Promise.resolve().then(fn).then(r => json(res, 200, r)).catch(e => json(res, e.code >= 400 && e.code < 600 ? e.code : 400, { error: e && e.message ? e.message : 'Something went wrong.' }));
     const body = fn => readBody(req, 5e4, buf => run(() => fn(JSON.parse(buf.toString() || '{}'))));
     if (!me) return json(res, 401, { error: 'Sign in first.' });
     if (p === '/api/crm/me') return run(() => clients.may(me));
@@ -725,7 +725,7 @@ const server = http.createServer((req, res) => {
   // job photos from Pixabay (the key stays on this server; chosen photos are stored on our website)
   if (p === '/api/poster/openjobs') {
     const me = whoFrom(req);
-    const run = fn => Promise.resolve().then(fn).then(r => json(res, 200, r)).catch(e => json(res, e.code >= 400 && e.code < 600 ? e.code : 400, { error: e.message || String(e) }));
+    const run = fn => Promise.resolve().then(fn).then(r => json(res, 200, r)).catch(e => json(res, e.code >= 400 && e.code < 600 ? e.code : 400, { error: e && e.message ? e.message : 'Something went wrong.' }));
     // Vacancy poster → Fetch: the website's open jobs, to post one as an urgent job in seconds
     return run(async () => {
       if (!hasIT(req)) urgent.need(me, 'post');
@@ -745,7 +745,7 @@ const server = http.createServer((req, res) => {
   // Training & courses (the website's Training page): the course list and the registrations collected from the website
   if (p === '/api/courses' || p.startsWith('/api/courses/')) {
     const me = whoFrom(req), it = hasIT(req);
-    const run = fn => Promise.resolve().then(fn).then(r => json(res, 200, r)).catch(e => json(res, e.code >= 400 && e.code < 600 ? e.code : 400, { error: e.message || String(e) }));
+    const run = fn => Promise.resolve().then(fn).then(r => json(res, 200, r)).catch(e => json(res, e.code >= 400 && e.code < 600 ? e.code : 400, { error: e && e.message ? e.message : 'Something went wrong.' }));
     const body = (n, fn) => readBody(req, n, buf => run(() => fn(JSON.parse(buf.toString() || '{}'))));
     if (!me && !it) return json(res, 401, { error: 'Sign in first.' });
     if (p === '/api/courses') return run(() => courses.view(me, it));
@@ -757,7 +757,7 @@ const server = http.createServer((req, res) => {
   }
   if (p.startsWith('/api/apps')) {
     const me = whoFrom(req), q = url.searchParams;
-    const run = fn => Promise.resolve().then(fn).then(r => json(res, 200, r)).catch(e => json(res, e.code >= 400 && e.code < 600 ? e.code : 400, { error: e.message || String(e) }));
+    const run = fn => Promise.resolve().then(fn).then(r => json(res, 200, r)).catch(e => json(res, e.code >= 400 && e.code < 600 ? e.code : 400, { error: e && e.message ? e.message : 'Something went wrong.' }));
     const body = (n, fn) => readBody(req, n, buf => run(() => fn(JSON.parse(buf.toString() || '{}'))));
     if (!me) return json(res, 401, { error: 'Sign in first.' });
     if (p === '/api/apps') return run(() => appsCycle.view(me, { st: q.get('st') || '', q: q.get('q') || '' }));
@@ -769,7 +769,7 @@ const server = http.createServer((req, res) => {
   }
   if (p.startsWith('/api/catphotos')) {
     const me = whoFrom(req);
-    const run = fn => Promise.resolve().then(fn).then(r => json(res, 200, r)).catch(e => json(res, e.code >= 400 && e.code < 600 ? e.code : 400, { error: e.message || String(e) }));
+    const run = fn => Promise.resolve().then(fn).then(r => json(res, 200, r)).catch(e => json(res, e.code >= 400 && e.code < 600 ? e.code : 400, { error: e && e.message ? e.message : 'Something went wrong.' }));
     const body = (n, fn) => readBody(req, n, buf => run(() => fn(JSON.parse(buf.toString() || '{}'))));
     if (!me) return json(res, 401, { error: 'Sign in first.' });
     if (p === '/api/catphotos') return run(() => catphotos.view(me));
@@ -779,7 +779,7 @@ const server = http.createServer((req, res) => {
   }
   if (p.startsWith('/api/tk/')) {
     const me = whoFrom(req), q = url.searchParams;
-    const run = fn => Promise.resolve().then(fn).then(r => json(res, 200, r)).catch(e => json(res, e.code >= 400 && e.code < 600 ? e.code : 400, { error: e.message || String(e) }));
+    const run = fn => Promise.resolve().then(fn).then(r => json(res, 200, r)).catch(e => json(res, e.code >= 400 && e.code < 600 ? e.code : 400, { error: e && e.message ? e.message : 'Something went wrong.' }));
     const body = (n, fn) => readBody(req, n, buf => run(() => fn(JSON.parse(buf.toString() || '{}'))));
     if (!me) return json(res, 401, { error: 'Sign in first.' });
     if (p === '/api/tk/me') return run(() => tasking.me(me));
@@ -804,7 +804,7 @@ const server = http.createServer((req, res) => {
   }
   if (p.startsWith('/api/photos/')) {
     const me = whoFrom(req), q = url.searchParams;
-    const run = fn => Promise.resolve().then(fn).then(r => json(res, 200, r)).catch(e => json(res, e.code >= 400 && e.code < 600 ? e.code : 400, { error: e.message || String(e) }));
+    const run = fn => Promise.resolve().then(fn).then(r => json(res, 200, r)).catch(e => json(res, e.code >= 400 && e.code < 600 ? e.code : 400, { error: e && e.message ? e.message : 'Something went wrong.' }));
     const body = (n, fn) => readBody(req, n, buf => run(() => fn(JSON.parse(buf.toString() || '{}'))));
     if (!me) return json(res, 401, { error: 'Sign in first.' });
     if (p === '/api/photos/status') return run(() => photos.status(me));
@@ -821,7 +821,7 @@ const server = http.createServer((req, res) => {
   }
   if (p.startsWith('/api/vf/')) {
     const me = whoFrom(req), q = url.searchParams;
-    const run = fn => Promise.resolve().then(fn).then(r => json(res, 200, r)).catch(e => json(res, e.code >= 400 && e.code < 600 ? e.code : 400, { error: e.message || String(e) }));
+    const run = fn => Promise.resolve().then(fn).then(r => json(res, 200, r)).catch(e => json(res, e.code >= 400 && e.code < 600 ? e.code : 400, { error: e && e.message ? e.message : 'Something went wrong.' }));
     const body = (n, fn) => readBody(req, n, buf => run(() => fn(JSON.parse(buf.toString() || '{}'))));
     if (!me) return json(res, 401, { error: 'Sign in first.' });
     if (p === '/api/vf/me') return run(() => vflow.mine(me));
@@ -883,7 +883,7 @@ const server = http.createServer((req, res) => {
   // ---- CV studio: search a person, fill a CV from what they sent us, keep the CVs we make ----
   if (p.startsWith('/api/cv/')) {
     const me = whoFrom(req), q = url.searchParams;
-    const run = fn => Promise.resolve().then(fn).then(r => json(res, 200, r)).catch(e => json(res, e.code >= 400 && e.code < 600 ? e.code : 400, { error: e.message || String(e) }));
+    const run = fn => Promise.resolve().then(fn).then(r => json(res, 200, r)).catch(e => json(res, e.code >= 400 && e.code < 600 ? e.code : 400, { error: e && e.message ? e.message : 'Something went wrong.' }));
     if (p === '/api/cv/search') return run(() => cvs.search(me, q.get('q') || ''));
     if (p === '/api/cv/person') return run(() => cvs.person(me, q.get('key') || ''));
     if (p === '/api/cv/read') return run(() => cvs.read(me, q.get('ref') || ''));
@@ -903,7 +903,7 @@ const server = http.createServer((req, res) => {
   // ---- Urgent hiring (identity = trusted device; permission = Admin's grant) ----
   if (p.startsWith('/api/urgent/') || p.startsWith('/api/devices')) {
     const me = whoFrom(req), q = url.searchParams;
-    const run = fn => Promise.resolve().then(fn).then(r => json(res, 200, r)).catch(e => json(res, e.code >= 400 && e.code < 600 ? e.code : 400, { error: e.message || String(e) }));
+    const run = fn => Promise.resolve().then(fn).then(r => json(res, 200, r)).catch(e => json(res, e.code >= 400 && e.code < 600 ? e.code : 400, { error: e && e.message ? e.message : 'Something went wrong.' }));
     if (p === '/api/urgent/cfg' && !post) return run(() => { if (!hasIT(req)) urgent.need(me, 'admin'); return urgent.cfgView(); });
     if (p === '/api/urgent/me') return run(() => Object.assign(urgent.me(me), { signedIn: !!me }));
 
@@ -1067,7 +1067,7 @@ const server = http.createServer((req, res) => {
   }
   // ---- Staff page: email + password members, devices, grants (office passcode re-typed) ----
   if (p.startsWith('/api/staff/') || p.startsWith('/api/grants/')) {
-    const run = fn => Promise.resolve().then(fn).then(r => json(res, 200, r)).catch(e => json(res, (e.code >= 400 && e.code < 600) ? e.code : 400, { error: e.message || String(e) }));
+    const run = fn => Promise.resolve().then(fn).then(r => json(res, 200, r)).catch(e => json(res, (e.code >= 400 && e.code < 600) ? e.code : 400, { error: e && e.message ? e.message : 'Something went wrong.' }));
     const body = (n, fn) => readBody(req, n, buf => run(() => fn(JSON.parse(buf.toString() || '{}'))));
     const gate = fn => run(() => { staffpage.gate(req); return fn(); });
     if (p === '/api/staff/list' && req.method === 'GET') return gate(() => staffpage.list());
@@ -1085,7 +1085,7 @@ const server = http.createServer((req, res) => {
     if (p === '/api/grants/set' && post) return body(1e4, b => { staffpage.gate(req); return staffpage.grantsSet(b, req); });
   }
   if (p === '/api/auth/login' && post) {
-    const run = fn => Promise.resolve().then(fn).then(r => json(res, 200, r)).catch(e => json(res, (e.code >= 400 && e.code < 600) ? e.code : 400, { error: e.message || String(e) }));
+    const run = fn => Promise.resolve().then(fn).then(r => json(res, 200, r)).catch(e => json(res, (e.code >= 400 && e.code < 600) ? e.code : 400, { error: e && e.message ? e.message : 'Something went wrong.' }));
     return readBody(req, 1e4, buf => { let b; try { b = JSON.parse(buf.toString() || '{}'); } catch (e) { return json(res, 400, { error: 'Bad request.' }); } return run(() => staffpage.login(b, req)); });
   }
   if (p.startsWith('/api/')) return send(res, 404, 'unknown');
