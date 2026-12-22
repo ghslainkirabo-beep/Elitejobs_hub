@@ -28,7 +28,7 @@ for (const m of c.matchAll(/<button[^>]*>[\s\S]*?<\/button>/g)) {
   shellBtns++;
   const head = m[0].slice(0, m[0].indexOf('>') + 1);
   const body = m[0].slice(m[0].indexOf('>') + 1);
-  assert.ok(/aria-label/.test(head) || /[A-Za-z]/.test(body.replace(/<[^>]*>/g, '')), 'unnamed button: ' + m[0].slice(0, 90));
+  assert.ok(/aria-label/.test(head) || /(?:^|>)[^<]*[A-Za-z]/.test(body), 'unnamed button: ' + m[0].slice(0, 90));
 }
 // the form generator links labels to fields
 assert.ok(/<label for="f-\$\{n\}"/.test(c), 'generated fields have associated labels');
