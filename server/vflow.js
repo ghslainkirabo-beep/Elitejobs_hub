@@ -21,7 +21,10 @@ module.exports = function ({ DATA_DIR, urgent, staffOf, stateOf, appendActivity,
 
   // Hook for urgent module (to break circular dependency)
   let urgentHook = urgent;
-  function setUrgentHook(fn) { urgentHook = fn; }
+  // The real urgent module arrives after this factory returns (circular dependency), so every
+  // urgent.* call below must go through the hook — reassign the parameter too, so no call site
+  // can ever reach the rights-only stub again (vacancy stages, shortlists, the database).
+  function setUrgentHook(fn) { urgentHook = fn; urgent = fn; }
 
   // ---------- rights (Admin decides; sensible defaults so HR can start on day one) ----------
   const isAdmin = p => p && p.role === 'admin' && !String(p.name).includes('@');
