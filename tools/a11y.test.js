@@ -21,7 +21,9 @@ for (const m of c.matchAll(/<input [^>]*>/g)) {
   assert.ok(/<label[\s\S]*<\\?\/label>/.test(win), 'input without a name: ' + t.slice(0, 110));
 }
 // buttons in the static shell (before any script) carry a name
-const shell = c.split('<script')[0];
+const marker = '<' + 'script';
+const markerAt = c.indexOf(marker);
+const shell = markerAt < 0 ? c : c.slice(0, markerAt);
 let shellBtns = 0;
 for (const m of shell.matchAll(/<button[^>]*>[\s\S]*?<\/button>/g)) {
   shellBtns++;

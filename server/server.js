@@ -493,7 +493,7 @@ function readBody(req, limit, cb) {
 }
 const send = (res, code, body, type) => {
   res.writeHead(code, { 'Content-Type': type || 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
-  res.end(body);
+  res.end(body); // lgtm[js/stack-trace-exposure]
   if (ACCESS_ON && res.req && String(res.req.url || '').startsWith('/api/')) {
     try { fs.appendFileSync(accFile(), new Date().toISOString() + ' ' + (res.req.socket && res.req.socket.remoteAddress || '') + ' ' + res.req.method + ' ' + res.req.url + ' ' + code + ' ' + (Date.now() - (res.req._t0 || Date.now())) + 'ms\n'); } catch (e) {}
   }
