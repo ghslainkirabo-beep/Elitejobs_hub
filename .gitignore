@@ -1,7 +1,6 @@
 server/node_modules/
-
-downloads/*.exe
-downloads/*.blockmap
-
+desktop/node_modules/
+server/backups/
+server/access-*.log
 server/it-key.txt
 server/office-passcode.txt

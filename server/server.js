@@ -26,10 +26,19 @@ const ai = require('./ai.js')(DATA_DIR);
 const CLOUD_MODE = process.env.HUB_CLOUD === '1';
 // The Hub must never die silently: an unexpected throw anywhere (a timer, a socket, a hook)
 // is logged in full and the server keeps serving every room.
-process.on('uncaughtException', e => console.error('Hub kept running after an unexpected error:', (e && e.stack) || e));
-process.on('unhandledRejection', e => console.error('Hub kept running after a failed async step:', (e && e.stack) || e));
+let unexpectedErrors = 0;
+process.on('uncaughtException', e => { unexpectedErrors++; console.error('Hub kept running after an unexpected error:', (e && e.stack) || e); });
+process.on('unhandledRejection', e => { unexpectedErrors++; console.error('Hub kept running after a failed async step:', (e && e.stack) || e); });
 const migrate = require('./migrate.js')({ DATA_DIR, loadState: () => loadState(), appendActivity: a => appendActivity(a), CLOUD: CLOUD_MODE, onRestored: () => { console.log('Office data received — restarting.'); process.exit(0); } });
 const movedTo = () => migrate.movedTo();
+const makeLimit = require('./ratelimit.js');
+const V = require('./validate.js');
+const makeBackup = require('./backup.js');
+const { SCHEMA, upgrade: upgradeSchema } = require('./schema.js');
+const LIMIT = makeLimit({ windowMs: 60000, max: Number(process.env.HUB_RATE_MAX) || 600 });
+let lastBackupMs = 0;
+const ACCESS_ON = process.env.HUB_ACCESS_LOG === '1';
+const accFile = () => path.join(DATA_DIR, 'access-' + new Date().toISOString().slice(0, 10) + '.log');
 
 // Versions before 1.1 filled the system with demo people and demo activity.
 // The system must start virgin, so set any such old data aside (kept, not deleted).
@@ -66,11 +75,12 @@ const hasIT = req => req.headers['x-it-key'] === IT_KEY;
 
 // ---- state + safe merging ---------------------------------------------------
 const POSITIONS = { admin: 'Admin', it: 'IT Support', hr: 'HR Manager', ops: 'Operations', int: 'Interview Officer', front: 'Front Desk', rec: 'Receptionist', cc: 'Call Center', sm: 'Social Media Manager', rcm: 'Recruiting Manager', recr: 'Recruitment Officer', abr: 'Abroad Placement Officer', cro: 'Client Relations Officer', salesm: 'Sales Manager', sales: 'Sales Officer', mktm: 'Marketing Manager', mkt: 'Marketing Officer', fin: 'Finance Manager', acct: 'Accountant', cash: 'Cashier', trn: 'Training & CV Coach', legal: 'Legal & Compliance Officer', asst: 'Office Assistant' };
-function blankState() { return { n: 200, virgin: true, empSeq: 0, staff: [], tickets: [], calls: [], cands: [], ints: [], leaves: [], visitors: [], rooms: [], svc: [], msgs: [], notifs: [], log: [], grants: {}, relogins: [], disabled: {} }; }
+function blankState() { return { schema: SCHEMA, n: 200, virgin: true, empSeq: 0, staff: [], tickets: [], calls: [], cands: [], ints: [], leaves: [], visitors: [], rooms: [], svc: [], msgs: [], notifs: [], log: [], grants: {}, relogins: [], disabled: {} }; }
 let STATE = null;
 function loadState() {
   if (STATE) return STATE;
   try { STATE = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')); } catch (e) { STATE = null; }
+  if (STATE && typeof STATE === 'object' && STATE.schema !== SCHEMA) { STATE = upgradeSchema(STATE); try { saveState(STATE); } catch (e) {} }
   return STATE;
 }
 function saveState(s) {
@@ -481,7 +491,13 @@ function readBody(req, limit, cb) {
   req.on('data', c => { size += c.length; if (size > limit) { dead = true; req.destroy(); } else chunks.push(c); });
   req.on('end', () => { if (!dead) cb(Buffer.concat(chunks)); });
 }
-const send = (res, code, body, type) => { res.writeHead(code, { 'Content-Type': type || 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(body); };
+const send = (res, code, body, type) => {
+  res.writeHead(code, { 'Content-Type': type || 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
+  res.end(body);
+  if (ACCESS_ON && res.req && String(res.req.url || '').startsWith('/api/')) {
+    try { fs.appendFileSync(accFile(), new Date().toISOString() + ' ' + (res.req.socket && res.req.socket.remoteAddress || '') + ' ' + res.req.method + ' ' + res.req.url + ' ' + code + ' ' + (Date.now() - (res.req._t0 || Date.now())) + 'ms\n'); } catch (e) {}
+  }
+};
 const json = (res, code, obj) => send(res, code, JSON.stringify(obj), 'application/json');
 function jsonBody(req, res, limit, fn) {
   readBody(req, limit, async buf => {
@@ -506,6 +522,7 @@ function snapshot(s) {
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.json': 'application/json', '.yml': 'text/yaml', '.exe': 'application/octet-stream', '.blockmap': 'application/octet-stream', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
 
 const server = http.createServer((req, res) => {
+  req._t0 = Date.now();
   const url = new URL(req.url, 'http://x');
   const p = url.pathname;
   const post = req.method === 'POST';
@@ -524,9 +541,20 @@ const server = http.createServer((req, res) => {
   }
   if (p === '/api/where') return json(res, 200, { movedTo: null, cloud: CLOUD });
   if (p.startsWith('/api/') && p !== '/api/staff/owner-resume' && p !== '/api/staff/owner-recover' && !hasOffice(req) && isLocked(req)) return send(res, 429, 'Too many wrong passcodes from this address. Wait 15 minutes.');
+  if (p.startsWith('/api/') && !isLocal(req)) {
+    const dk = req.headers['x-dev-key'];
+    const rk = dk ? 'k:' + crypto.createHash('sha256').update(String(dk)).digest('hex').slice(0, 24) : 'ip:' + realIp(req);
+    const rl = LIMIT.check(rk);
+    if (!rl.ok) return json(res, 429, { error: 'Too many requests from this device. Wait a minute.', retryAfter: rl.retryAfter });
+  }
   if (req.headers['x-it-key'] && !hasIT(req)) wrongPasscode(req, 'IT-key');
   if (p === '/api/check-key') { if (!hasOffice(req)) wrongPasscode(req); return send(res, hasOffice(req) ? 204 : 401, ''); }
   if (p === '/api/check-it-key') return send(res, hasIT(req) ? 204 : 401, '');
+  if (p === '/api/it/health') {
+    if (!hasIT(req)) return send(res, 401, '');
+    const s = loadState() || {};
+    return json(res, 200, { ok: true, now: Date.now(), uptime: Math.round(process.uptime()), schema: s.schema || 0, unexpectedErrors, backupAgeMs: lastBackupMs ? Date.now() - lastBackupMs : null, cloud: CLOUD });
+  }
   // ---- one-time move from the office PC into this (empty) cloud Hub ----
   if (p === '/api/restore' && post) return migrate.receive(req, res, realIp(req));
   if (p === '/api/restore' && !post) return json(res, 200, migrate.ready());
@@ -541,7 +569,7 @@ const server = http.createServer((req, res) => {
   const devCookie = () => (String(req.headers.cookie || '').match(/(?:^|;\s*)ejd=([A-Za-z0-9_-]+)/) || [])[1] || '';
   const setDev = t => res.setHeader('Set-Cookie', 'ejd=' + t + '; Max-Age=' + (t ? 315360000 : 0) + '; Path=/; HttpOnly; SameSite=Lax');
   if (p === '/api/att/link' && post) return jsonBody(req, res, 1e4, b => { const r = office.link(String(b.code || ''), req.headers['user-agent']); setDev(r.token); return r; });
-  if (p === '/api/att/title' && post) return jsonBody(req, res, 1e4, b => office.setTitle(String(b.dev || devCookie()), String(b.title || '')));
+  if (p === '/api/att/title' && post) return jsonBody(req, res, 1e4, b => office.setTitle(String(b.dev || devCookie()), b.title ? V.str(b.title, { max: 120, label: 'A title' }) : ''));
   if (p === '/api/att/whoami' && post) return jsonBody(req, res, 1e4, b => ({ me: office.whoami(String(b.dev || devCookie())) }));
   if (p === '/api/att/scan' && post) return readBody(req, 1e4, buf => {
     let b; try { b = JSON.parse(buf.toString('utf8')); } catch (e) { return json(res, 400, { error: 'Bad request.' }); }
@@ -553,20 +581,20 @@ const server = http.createServer((req, res) => {
   if (p.startsWith('/api/') && !hasOffice(req) && !(p.startsWith('/api/deploy') || p === '/api/rollback' || p === '/api/upload-app' || p === '/api/staff/owner-recover' || p === '/api/staff/owner-resume')) { wrongPasscode(req); return send(res, 401, 'wrong passcode'); }
 
   // ---- attendance (staff + Admin) ----
-  if (p === '/api/att/linkcode' && post) return jsonBody(req, res, 1e4, async b => { const l = office.makeLink(String(b.uid || '')); return Object.assign(l, { svg: await office.svg(l.url) }); });
+  if (p === '/api/att/linkcode' && post) return jsonBody(req, res, 1e4, async b => { const l = office.makeLink(b.uid ? V.id(b.uid, 'person') : ''); return Object.assign(l, { svg: await office.svg(l.url) }); });
   if (p === '/api/att/mine') return json(res, 200, office.mine(url.searchParams.get('uid') || ''));
-  if (p === '/api/att/unlink' && post) return jsonBody(req, res, 1e4, b => office.unlink(String(b.uid || '')));
-  if (p === '/api/att/day') return json(res, 200, office.dayView(url.searchParams.get('day') || ''));
+  if (p === '/api/att/unlink' && post) return jsonBody(req, res, 1e4, b => office.unlink(b.uid ? V.id(b.uid, 'person') : ''));
+  if (p === '/api/att/day') return json(res, 200, office.dayView(V.day(url.searchParams.get('day') || '')));
   if (p === '/api/att/qr') return office.svg(office.wallUrl()).then(svg => json(res, 200, { svg, url: office.wallUrl(), settings: office.cfg() })).catch(e => json(res, 400, { error: e.message }));
   if (p === '/api/att/poster') return office.poster().then(html => json(res, 200, { name: 'Elitejobs attendance QR poster.html', html })).catch(e => json(res, 400, { error: e.message }));
   if (p === '/api/att/settings' && post) return jsonBody(req, res, 1e4, b => office.setCfg(b, req));
   if (p === '/api/att/rotate' && post) return jsonBody(req, res, 1e4, () => { const c = office.rotate(); office.secEvent('The attendance QR code was replaced. Print and put up the new one.', ['admin', 'it']); return c; });
   // ---- reports ----
-  if (p === '/api/myreport' && post) return jsonBody(req, res, 1e4, b => office.makeReport(String(b.uid || ''), String(b.period || 'daily')));
+  if (p === '/api/myreport' && post) return jsonBody(req, res, 1e4, b => office.makeReport(b.uid ? V.id(b.uid, 'person') : '', V.oneOf(String(b.period || 'daily'), ['daily', 'weekly', 'monthly'], 'period')));
   if (p === '/api/myreports') return json(res, 200, office.myReports(url.searchParams.get('uid') || ''));
-  if (p === '/api/admin/overview') return json(res, 200, office.overview(url.searchParams.get('period') || 'daily', url.searchParams.get('date') || ''));
-  if (p === '/api/admin/report') return json(res, 200, office.getReport(url.searchParams.get('id') || ''));
-  if (p === '/api/admin/download') { try { return json(res, 200, office.docFor(url.searchParams.get('scope') || 'all', { uid: url.searchParams.get('uid'), role: url.searchParams.get('role'), period: url.searchParams.get('period') || 'daily', date: url.searchParams.get('date') || '' })); } catch (e) { return json(res, 400, { error: e.message }); } }
+  if (p === '/api/admin/overview') return json(res, 200, office.overview(V.oneOf(url.searchParams.get('period') || 'daily', ['daily', 'weekly', 'monthly'], 'period'), V.day(url.searchParams.get('date') || '')));
+  if (p === '/api/admin/report') return json(res, 200, office.getReport(url.searchParams.get('id') ? V.id(url.searchParams.get('id'), 'report') : ''));
+  if (p === '/api/admin/download') { try { return json(res, 200, office.docFor(V.oneOf(url.searchParams.get('scope') || 'all', ['all', 'user', 'position'], 'scope'), { uid: url.searchParams.get('uid') ? V.id(url.searchParams.get('uid'), 'person') : '', role: url.searchParams.get('role') ? V.oneOf(url.searchParams.get('role'), Object.keys(POSITIONS), 'position') : '', period: V.oneOf(url.searchParams.get('period') || 'daily', ['daily', 'weekly', 'monthly'], 'period'), date: V.day(url.searchParams.get('date') || '') })); } catch (e) { return json(res, 400, { error: e.message }); } }
   if (p === '/api/ai/interview' && post) return jsonBody(req, res, 2e4, b => ai.interviewReview(b));
 
   if (p === '/api/state' && req.method === 'GET') return json(res, 200, loadState() || {});
@@ -1121,6 +1149,22 @@ wss.on('connection', (ws, req) => {
 });
 // keep connections alive through routers that drop idle sockets
 setInterval(() => wss.clients.forEach(c => { try { c.ping(); } catch (e) {} }), 25000);
+
+// ---- nightly backup, quiet health note, access-log retention ----------------
+const backup = makeBackup({ DATA_DIR });
+function runBackup() { try { const r = backup.run(); if (r && r.files) lastBackupMs = Date.now(); } catch (e) { console.error('Backup failed:', (e && e.message) || e); } }
+runBackup();
+setInterval(runBackup, 24 * 3600e3).unref();
+try {
+  const cut = 'access-' + new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10);
+  for (const f of fs.readdirSync(DATA_DIR)) if (/^access-\d{4}-\d{2}-\d{2}\.log$/.test(f) && f < cut) { try { fs.unlinkSync(path.join(DATA_DIR, f)); } catch (e) {} }
+} catch (e) {}
+setInterval(() => {
+  if (unexpectedErrors > 0 || (lastBackupMs && Date.now() - lastBackupMs > 36 * 3600e3)) {
+    try { appendActivity({ t: Date.now(), by: 'System', uid: 'system', role: 'it', text: 'System check: ' + unexpectedErrors + ' unexpected error(s); last backup ' + (lastBackupMs ? Math.round((Date.now() - lastBackupMs) / 36e5) + 'h ago' : 'not taken yet') + '.' }); } catch (e) {}
+    unexpectedErrors = 0;
+  }
+}, 24 * 3600e3).unref();
 
 server.on('error', e => console.error('Hub server error:', e.message));
 server.listen(PORT, CLOUD ? '127.0.0.1' : '0.0.0.0', () => console.log('Hub listening on ' + (CLOUD ? '127.0.0.1' : '0.0.0.0') + ':' + PORT + (CLOUD ? ' (cloud mode, behind Cloudflare Tunnel)' : '') + ' (data folder: ' + DATA_DIR + ')'));
