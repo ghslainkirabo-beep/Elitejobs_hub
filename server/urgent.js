@@ -178,23 +178,27 @@ module.exports = function makeUrgent({ DATA_DIR, loadState, broadcast, appendAct
           } else if (!have.some(x => x.id === a.id)) {
             const photos = [];
             for (let n = 0; n < 3; n++) {
-              try {
+              {
                 const r = await remote(`/api/hub/apps/${encodeURIComponent(a.id)}/photo/${n}`);
                 const ext = (r.headers.get('content-type') || '').includes('png') ? 'png' : (r.headers.get('content-type') || '').includes('webp') ? 'webp' : 'jpg';
-                const name = `${a.id}-${n}.${ext}`; fs.writeFileSync(path.join(PH, name), Buffer.from(await r.arrayBuffer())); photos.push(name);
-              } catch (e) { /* a missing photo is skipped, the person is still kept */ }
+                const name = `${a.id}-${n}.${ext}`; const bytes = Buffer.from(await r.arrayBuffer());
+                if (!bytes.length) throw new Error('Empty application attachment');
+                fs.writeFileSync(path.join(PH, name), bytes, { flush: true }); photos.push(name);
+              }
             }
             const docs = {};                                     // the CV (n=3) and diploma (n=4) the post asked for
             for (const [k, n] of [['cv', 3], ['dip', 4]]) {
               if (!((a.data && a.data.files) || []).includes(k)) continue;
-              try {
+              {
                 const r = await remote(`/api/hub/apps/${encodeURIComponent(a.id)}/photo/${n}`), ct = r.headers.get('content-type') || '';
                 const ext = ct.includes('pdf') ? 'pdf' : ct.includes('openxml') ? 'docx' : ct.includes('msword') ? 'doc' : ct.includes('png') ? 'png' : ct.includes('webp') ? 'webp' : 'jpg';
-                const name = `${a.id}-${k}.${ext}`; fs.writeFileSync(path.join(PH, name), Buffer.from(await r.arrayBuffer())); docs[k] = name;
-              } catch (e) { /* kept without it; staff can ask for it on the call */ }
+                const name = `${a.id}-${k}.${ext}`; const bytes = Buffer.from(await r.arrayBuffer());
+                if (!bytes.length) throw new Error('Empty application attachment');
+                fs.writeFileSync(path.join(PH, name), bytes, { flush: true }); docs[k] = name;
+              }
             }
             const rec = { id: a.id, post: a.post, title: a.title || (a.data && a.data.job) || 'Urgent job', country: a.country || (a.data && a.data.country) || 'RW', created: a.created, got: Date.now(), data: a.data || {}, photos, docs, status: 'new' };
-            have.push(rec); fresh.push(rec); wj(APPS, have);
+            wj(APPS, [...have, rec]); have.push(rec); fresh.push(rec);
           }
           await remote(`/api/hub/apps/${encodeURIComponent(a.id)}/ack`, { method: 'POST' }); // the website deletes its copy
         } catch (e) { bad++; }
