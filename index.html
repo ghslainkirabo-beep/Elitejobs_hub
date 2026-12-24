@@ -567,6 +567,11 @@ img{image-rendering:auto}
 .ugr2{display:grid;grid-template-columns:1fr 1fr;gap:10px}@media (max-width:640px){.ugr2{grid-template-columns:1fr}}
 .ugtog{position:relative;display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:var(--card,#fff);box-shadow:inset 0 0 0 1px var(--line,rgba(0,0,0,.08));cursor:pointer}
 .ugtog input{position:absolute;opacity:0;pointer-events:none}
+.bns{width:46px;height:26px;border-radius:99px;background:#3a3b52;position:relative;flex:none;padding:0;border:0;cursor:pointer;transition:background .18s;box-shadow:inset 0 0 0 1px rgba(255,255,255,.07)}
+.bns i{position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#ededf2;transition:left .18s;pointer-events:none}
+.bns.on{background:#2ecc8f}
+.bns.on i{left:23px}
+.bns:focus-visible{outline:2px solid var(--ac,#2140db);outline-offset:2px}
 .ugtog i{flex:none;width:36px;height:22px;border-radius:99px;background:rgba(120,120,128,.32);position:relative;transition:background .2s}
 .ugtog i:after{content:"";position:absolute;left:2px;top:2px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .22s cubic-bezier(.3,.7,.2,1)}
 .ugtog input:checked+i{background:var(--brand,#2140DB)}.ugtog input:checked+i:after{transform:translateX(14px)}
@@ -777,7 +782,7 @@ const WI_FEES=[2000];
 const AK='Ask Hub AI|💬|ask',RP='Reports|📊|reports',INS='Insights|🔮|insights',WI='Register walk-in|🪪|form|walkin',WL='Walk-ins|🧾|cands|walkin',MT='Match to vacancy|🎯|match';
 const R={
 admin:{n:'Admin',i:'🛡️',c:'#2140db',nav:P([['Overview',D,IN,AC],['Intelligence','Reports|📊|reports','Attendance|🕘|attendance',INS,AK],['Me','My attendance|📱|myatt'],['People','Staff page|'+SP_IC+'|staffpage','Users & access|👥|staff|users',DR,'Leave|🌴|leaves|all','Broadcast|📣|form|broadcast'],['Operations','All tickets|🎫|tickets|all','Calls|📞|calls|all','Visitors|🚪|visitors|all','Recruitment|🧲|cands|all',WL,RM,'Services|🛰|svc'],['System','Audit log|📜|log','Settings|⚙️|settings']])},
-it:{n:'IT Support',i:'🛠️',c:'#2b7fd4',nav:P([['Overview',D,IN],['Me','My attendance|📱|myatt','My report|📝|myreport'],['Workbench','Workbench|🛠|workbench'],['IT Control','THE HUB UPDATE|🧠|hubupdate','System control|🧯|sysctl','Notices|📣|push','Deploy update|🧬|deploy','AI settings|⚙️|aiset'],['Support','Open tickets|🎫|tickets|open','Critical|🔥|tickets|crit','Resolved|✅|tickets|done','New ticket|➕|form|ticket','Call escalations|📞|calls|active'],['Infrastructure','Service status|🛰|svc','Add a service|➕|form|svcadd','Access control|🔐|staff|users',DR],['Insights',INS,AK,AC]])},
+it:{n:'IT Support',i:'🛠️',c:'#2b7fd4',nav:P([['Overview',D,IN],['Me','My attendance|📱|myatt','My report|📝|myreport'],['Workbench','Workbench|🛠|workbench'],['IT Control','THE HUB UPDATE|🧠|hubupdate','System control|🧯|sysctl','Burn|🔥|burn','Notices|📣|push','Deploy update|🧬|deploy','AI settings|⚙️|aiset'],['Support','Open tickets|🎫|tickets|open','Critical|🔥|tickets|crit','Resolved|✅|tickets|done','New ticket|➕|form|ticket','Call escalations|📞|calls|active'],['Infrastructure','Service status|🛰|svc','Add a service|➕|form|svcadd','Access control|🔐|staff|users',DR],['Insights',INS,AK,AC]])},
 hr:{n:'HR Manager',i:'🧑‍💼',c:'#c95076',nav:P([['Overview',D,IN],['Me','My attendance|📱|myatt','My report|📝|myreport'],['People','Employees|👥|staff|all','Leave requests|🌴|leaves|pending','All leave|🗂️|leaves|all','Log leave|➕|form|leave'],['Talent','Candidates|🧲|cands|all',WL,'Add candidate|➕|form|cand',MT,'Schedule interview|📅|form|interview','Interviews|🎤|ints|all','Offers|🎁|cands|offer'],['Intelligence',AK],['Company',BC,AC]])},
 ops:{n:'Operations',i:'📈',c:'#31a95b',nav:P([['Overview',D,IN],['Me','My attendance|📱|myatt','My report|📝|myreport'],['Live','Live floor|📞|calls|all','Ticket SLA|⏱️|tickets|open','On site|🚪|visitors|in'],['Resources',RM,'Add a room|➕|form|roomadd','Services|🛰|svc','Staffing|👥|staff|all'],['Pipeline','Recruitment|🧲|cands|all',WL,'Leave|🌴|leaves|all'],['Intelligence',INS,AK],['Company',BC,AC]])},
 int:{n:'Interview Officer',i:'🎤',c:'#c97a12',nav:P([['Overview',D,IN],['Me','My attendance|📱|myatt','My report|📝|myreport'],['Interviews','Upcoming|📅|ints|scheduled','Score & decide|📝|form|score','Completed|✅|ints|done'],['Candidates','Pipeline|🧲|cands|all',MT,'In interview|🎤|cands|interview','Offers|🎁|cands|offer'],['Team',DR,AK,AC]])},
@@ -868,11 +873,11 @@ function connectHub(){
     if(m.type=='subs'&&typeof sbPing=='function')sbPing();
     if(m.type=='members'&&typeof mbPing=='function')mbPing();
     if(m.type=='cvpays'&&typeof cvpLoad=='function'){const e=flat(ui.r)[ui.v];if(e&&e.b=='cvpays'){cvpLoad();if(m.kind=='grants')cvpGrants()}}
-    if(m.type=='inq'){if(m.kind=='done'&&ui.iq)iqGone(m.id);else{const e=flat(ui.r)[ui.v];if(e&&(e.b=='inq'||e.b=='inqadmin')&&!ui.iq.sel)LOADERS[e.b]();iqMe()}}
+    if(m.type=='inq'){if(m.kind=='done'&&ui.iq)iqGone(m.id);else{const e=flat(ui.r)[ui.v];if(e&&!burnedRoom(ui.r,e.l)&&(e.b=='inq'||e.b=='inqadmin')&&!ui.iq.sel)LOADERS[e.b]();iqMe()}}
     if(m.type=='tasking'&&window.TK&&typeof tkLoad=='function')tkLoad();
     if(m.type=='catphotos'){const e=flat(ui.r)[ui.v];if(e&&e.b=='catphotos')LOADERS.catphotos()}
     if(m.type=='apps'){const e=flat(ui.r)[ui.v];if(e&&e.b=='apps'&&window.AP)LOADERS.apps()}
-    if(m.type=='courses'){const e=flat(ui.r)[ui.v];if(m.n)toast('🎓 '+m.n+' new course registration'+(m.n>1?'s':''));if(e&&(e.b=='courses'||e.b=='courseregs'))LOADERS[e.b]()}
+    if(m.type=='courses'){const e=flat(ui.r)[ui.v];if(m.n)toast('🎓 '+m.n+' new course registration'+(m.n>1?'s':''));if(e&&!burnedRoom(ui.r,e.l)&&(e.b=='courses'||e.b=='courseregs'))LOADERS[e.b]()}
     if(m.type=='webjobs'){const e=flat(ui.r)[ui.v];if(e&&e.b=='webjobs')LOADERS.webjobs()}
     if(m.type=='presence'){ONLINE=new Set(m.online||[]);render(true)}
     if(m.type=='att'&&ui.at&&ui.at.d&&m.day==ui.at.day){ui.at.d.records=m.records;const e=flat(ui.r)[ui.v];if(e&&e.b=='attendance'&&$('#gate').hidden)refreshMain()}
@@ -950,6 +955,8 @@ rbook(i){const r=S.rooms.find(x=>x.id==i);r.by=r.by?'':actor();note('ops',r.name
 svc(i){const s=S.svc.find(x=>x.id==i);s.up=!s.up;haptic(s.up?'success':'error');note(['it','ops','admin'],s.name+(s.up?' restored':' went DOWN'));emit()},
 dis(k){if(k=='it')return;S.disabled=S.disabled||{};S.disabled[k]=!S.disabled[k];haptic(S.disabled[k]?'error':'success');note(['admin',k],R[k].n+(S.disabled[k]?' was DISABLED by IT':' was re-enabled by IT'));emit()},
 disall(){S.disabled=S.disabled||{};S.disabled.ALL=!S.disabled.ALL;haptic(S.disabled.ALL?'error':'success');note('admin',S.disabled.ALL?'IT FROZE the whole system (except IT)':'IT unfroze the system');emit()},
+ burn(k,l){if(!itKey()){toast('🔒 Unlock the IT key first');return}S.burns=S.burns||{};const a=S.burns[k]=S.burns[k]||[];const i=a.indexOf(String(l));haptic(i<0?'error':'success');
+  if(i>=0){a.splice(i,1);note(['admin',k],'“'+esc(l)+'” was RESTORED on '+esc(R[k]?R[k].n:k)+' by IT')}else{a.push(String(l));note(['admin',k],'“'+esc(l)+'” was BURNED on '+esc(R[k]?R[k].n:k)+' — only IT Support can restore it')}emit()},
 pushclear(){S.update=null;note('all','Notice cleared');emit()},
 mdone(i){S.msgs.find(x=>x.id==i).done=true;emit()},
 stf(i){const s=S.staff.find(x=>x.id==i);if(!s||s.role=='it')return;s.on=!s.on;note('admin',s.name+(s.on?' access enabled':' access suspended'));emit()}};
@@ -988,6 +995,19 @@ itgate(){return`<div class=card><h3>🔐 IT key needed</h3><p class=sub>These co
 sysctl(){if(!itKey())return V.itgate();if(ui.engine===undefined){ui.engine='';api('/api/ui-version').then(d=>{ui.engine=d.engine||'older than 1.7.4';refreshMain()}).catch(()=>{})}const EV=`<div class="card" style="margin-bottom:12px"><b>Hub engine running on the Hub PC:</b> ${ui.engine?esc(ui.engine):'checking…'} <small class=sub>— if an app update shows here as older than what you installed, stop the Hub from the icon next to the clock and open it again.</small></div>`;const D=S.disabled||{};const rows=Object.keys(R).filter(k=>k!='it').map(k=>`<div class=bar style="grid-template-columns:150px 1fr auto"><span>${R[k].i} ${R[k].n}</span><span>${D[k]?bdg('Disabled'):bdg('Running')}</span>${btn(D[k]?'Enable':'Disable',`dis|${k}`,D[k]?'p':'')}</div>`).join('');
  return EV+`<div class=card><h3>🧯 System control</h3><p class=sub>Turn any position on or off for everyone, live. IT Support can never be disabled. Every change is written to the audit log, visible to Admin.</p>${rows}</div>
  <div class=card><h3>Whole system</h3><p class=sub>Freeze every position except IT at once.</p>${btn(D.ALL?'Unfreeze everything':'Freeze everything (except IT)','disall',D.ALL?'p':'')}</div>${opCard()}${pxCard()}${mvCard()}${wjKeyCard()}`},
+ burn(){if(!itKey())return V.itgate();
+  const B=S.burns||{};
+  const heads=Object.keys(R).map(k=>{
+   const rooms=[],seen=new Set();
+   for(const [ch,items] of R[k].nav)for(const x of items){if(seen.has(x.l))continue;seen.add(x.l);rooms.push({ch,x})}
+   const burned=B[k]||[],n=burned.length;
+   const hb=`<div class=bar style="grid-template-columns:1fr auto 46px;gap:10px;margin:0 0 4px"><span><b>${R[k].i} ${esc(R[k].n)}</b> <small class=sub>${rooms.length} rooms</small></span><span>${n?bdg(n+' burned'):bdg('all live')}</span><span></span></div>`;
+   if(k=='it')return `<div class=card>${hb}<p class=sub>IT Support is the controller — its own rooms can never be burned.</p></div>`;
+   const rows=rooms.map(r=>{const on=burned.includes(r.x.l);
+    return `<div class=bar style="grid-template-columns:1fr auto 46px;gap:10px;margin:0;padding:7px 0;border-top:1px solid var(--line,rgba(0,0,0,.06))"><span>${r.x.i||'📄'} ${esc(r.x.l)} <small class=sub>· ${esc(r.ch)}</small></span><span>${on?bdg('Burned'):''}</span><button class="bns${on?' on':''}" data-a="burn|${k}|${esc(r.x.l)}" role="switch" aria-checked="${on}" aria-label="${on?'Restore':'Burn'} ${esc(r.x.l)} on ${esc(R[k].n)}"><i></i></button></div>`}).join('');
+   return `<div class=card>${hb}${rows}</div>`}).join('');
+  const total=Object.keys(R).reduce((n,k)=>n+((B[k]||[]).length),0);
+  return `<div class=card style="margin-bottom:12px"><h3>🔥 Burn</h3><p class=sub>Every room of every position, each with a switch. Flip it and that room is cut off <b>immediately</b> for everyone on that position — even Admin sees a System error instead of the room. Only IT Support, in this room with the IT key, can flip it back. Every change is written to the audit log.</p><p class=sub><b>${total}</b> room${total==1?'':'s'} burned right now across ${Object.keys(R).length} positions.</p></div>`+heads},
 push(){if(!itKey())return V.itgate();const u=S.update||{};return `<div class=card><h3>📣 Notices</h3><p class=sub>Send a short banner to one position, or to everyone, right now. It stays at the top of their screen until you clear it.</p>
  <form class="card" data-f="pushmsg" style="box-shadow:none;border:0;padding:0"><label>Who sees it</label><select name=who><option value=all>Everyone</option>${Object.keys(R).map(k=>`<option value=${k}>${R[k].n}</option>`).join('')}</select><label>Message</label><input name=text required placeholder="e.g. System maintenance at 5pm"><button class="b p">Send banner</button></form>
  ${u.text?`<div class=card style="box-shadow:none;border:0;padding:12px 0 0"><b>Current banner:</b> ${u.text} ${btn('Clear','pushclear')}</div>`:''}</div>
@@ -1020,7 +1040,11 @@ async function loadAIS(){try{AIS=await api('/api/ai/status')}catch(e){AIS=null}}
 const aiReady=()=>!!(AIS&&AIS.ready);
 // tiny, safe text formatting for AI answers: paragraphs, **bold**, bullet lists
 function md(t){const L=esc(t).split('\n');let o='',inL=false;L.forEach(l=>{const hd=l.match(/^#{1,4}\s+(.*)/);if(hd){if(inL){o+='</ul>';inL=false}o+='<h4>'+hd[1]+'</h4>';return}const b=l.match(/^\s*[-*•]\s+(.*)/);if(b){if(!inL){o+='<ul>';inL=true}o+='<li>'+b[1]+'</li>';return}if(inL){o+='</ul>';inL=false}o+=l.trim()?'<p>'+l+'</p>':''});if(inL)o+='</ul>';return o.replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/^#+\s*/gm,'')}
-function refreshMain(){const e=flat(ui.r)[ui.v];if(!e)return;const m=$('#main'),st=m.scrollTop;VS={};m.innerHTML=V[e.b](e.g)||'';m.scrollTop=st}
+// Burn (IT Support → System control): a room burned on a position shows a system
+// error instead of its content — only IT Support can restore it. IT itself is never restricted.
+const burnedRoom=(r,l)=>!!(r&&l&&ui.me&&ui.me.r!='it'&&S.burns&&Array.isArray(S.burns[r])&&S.burns[r].includes(l));
+function burnCard(e){return `<div class="card" style="text-align:center;padding:42px 26px"><div style="font-size:46px;margin-bottom:8px">⛔</div><h3>System error</h3><p class=sub>This room is temporarily disabled on <b>${esc(R[ui.r]?R[ui.r].n:ui.r)}</b>. It was burned by System control — only IT Support can restore it.</p><p class=sub><small>Code BURN · ${esc(e&&e.l||'')}</small></p></div>`}
+function refreshMain(){const e=flat(ui.r)[ui.v];if(!e)return;const m=$('#main'),st=m.scrollTop;VS={};m.innerHTML=(burnedRoom(ui.r,e.l)?burnCard(e):V[e.b](e.g))||'';m.scrollTop=st}
 const aiNote=()=>AIS&&!AIS.ready?`<div class="card ainote">🧠 AI isn’t switched on yet. ${(ui.me.r=='it'&&((S.staff||[]).length?((S.staff||[]).find(x=>x.id===ui.me.id)||{}).builtin:true))?'Add the AI key in <b>IT Control → AI settings</b>.':'IT Support can turn it on in AI settings.'} The offline features still work.</div>`:'';
 
 // ===================== local machine learning (works with no internet) =====================
@@ -1400,7 +1424,7 @@ function _render(live){setTimeout(rollNums,0);
  if(ui.mk!==ui.modal){ui.mk=ui.modal;$('#mod').innerHTML=ui.modal?`<div class=mb data-a=mclose><div class=mc data-a=noop><button class="b x" data-a=mclose aria-label=Close>✕</button>${V.form(ui.modal)}</div></div>`:'';const fi=$('#mod input,#mod select');fi&&setTimeout(()=>fi.focus(),60)}
  const ae=document.activeElement;if(live&&ae&&ae.closest&&ae.closest('form'))return;
  if(live&&STATIC.includes(e.b))return;
- VS={};const m=$('#main'),st=m.scrollTop;m.innerHTML=V[e.b](e.g)||'';if(!live&&LOADERS[e.b])LOADERS[e.b]();m.firstElementChild&&0;m.classList.toggle('rise',false);
+ VS={};const m=$('#main'),st=m.scrollTop;const brn=burnedRoom(ui.r,e.l);m.innerHTML=(brn?burnCard(e):V[e.b](e.g))||'';if(!live&&!brn&&LOADERS[e.b])LOADERS[e.b]();m.firstElementChild&&0;m.classList.toggle('rise',false);
  if(!live)m.scrollTop=0;else m.scrollTop=st;
  if(ui.anim){m.querySelectorAll('[data-n]').forEach(b=>{const n=+b.dataset.n,t0=performance.now();(function f(t){const p=Math.min(1,(t-t0)/700);b.textContent=Math.round(n*(1-Math.pow(1-p,3)));p<1&&requestAnimationFrame(f)})(t0)});assemble(m);ui.anim=false;ui.rm=false;ui.dl=0}}
 document.addEventListener('click',ev=>{if(typeof hl!='undefined'&&hl.contains(ev.target))return; /* the hidden haptic switch (iPad/iPhone/Mac) is not a real tap */const b=ev.target.closest('[data-a]');if(!b){$('#app').classList.remove('nav-open');if(ui.pop){ui.nv=true;ui.pop=null;render(true)}return}const[f,...a]=b.dataset.a.split('|');haptic('tick');tone(520,.05,.012);A[f]&&A[f](...a)});

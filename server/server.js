@@ -75,7 +75,7 @@ const hasIT = req => req.headers['x-it-key'] === IT_KEY;
 
 // ---- state + safe merging ---------------------------------------------------
 const POSITIONS = { admin: 'Admin', it: 'IT Support', hr: 'HR Manager', ops: 'Operations', int: 'Interview Officer', front: 'Front Desk', rec: 'Receptionist', cc: 'Call Center', sm: 'Social Media Manager', rcm: 'Recruiting Manager', recr: 'Recruitment Officer', abr: 'Abroad Placement Officer', cro: 'Client Relations Officer', salesm: 'Sales Manager', sales: 'Sales Officer', mktm: 'Marketing Manager', mkt: 'Marketing Officer', fin: 'Finance Manager', acct: 'Accountant', cash: 'Cashier', trn: 'Training & CV Coach', legal: 'Legal & Compliance Officer', asst: 'Office Assistant' };
-function blankState() { return { schema: SCHEMA, n: 200, virgin: true, empSeq: 0, staff: [], tickets: [], calls: [], cands: [], ints: [], leaves: [], visitors: [], rooms: [], svc: [], msgs: [], notifs: [], log: [], grants: {}, relogins: [], disabled: {} }; }
+function blankState() { return { schema: SCHEMA, n: 200, virgin: true, empSeq: 0, staff: [], tickets: [], calls: [], cands: [], ints: [], leaves: [], visitors: [], rooms: [], svc: [], msgs: [], notifs: [], log: [], grants: {}, relogins: [], disabled: {}, burns: {} }; }
 let STATE = null;
 function loadState() {
   if (STATE) return STATE;
@@ -122,7 +122,7 @@ function mergeState(cur, inc, it) {
   out.rehubEp = cur.rehubEp || 0; out.adminReserved = cur.adminReserved || null; // only Rehub changes these
   out.grants = cur.grants || {}; out.relogins = cur.relogins || []; // server-only: clients never write these
   // Only IT Support (with the IT key) can pause positions or post notices.
-  if (!it) { out.disabled = cur.disabled || {}; out.update = cur.update || null; }
+  if (!it) { out.disabled = cur.disabled || {}; out.update = cur.update || null; out.burns = cur.burns || {}; }
   out.rev = (cur.rev || 0) + 1;
   return out;
 }
