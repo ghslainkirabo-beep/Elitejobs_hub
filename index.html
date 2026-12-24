@@ -89,6 +89,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--ac);outline-offs
 .pav{width:46px;height:46px;border-radius:15px;display:grid;place-items:center;font-weight:800;color:#fff;background:linear-gradient(135deg,var(--c,var(--ac)),color-mix(in srgb,var(--c,var(--ac)) 55%,#000));margin-bottom:6px;flex:none}
 .pmeter{height:6px;border-radius:6px;background:var(--s2);margin:10px 0 6px;overflow:hidden}.pmeter i{display:block;height:100%;background:var(--c);border-radius:6px;transition:width .8s cubic-bezier(.32,.72,0,1)}
 .pstats{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--mu);margin-top:6px}.pstats b{color:var(--tx);font-size:14px}
+.tplgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;margin:8px 0 16px}.tplcard{position:relative;text-align:left;border:1px solid var(--bd);background:var(--s1);border-radius:22px;padding:20px;cursor:pointer;display:flex;flex-direction:column;gap:6px;color:var(--tx);font:inherit;transition:transform .35s cubic-bezier(.34,1.56,.64,1),box-shadow .3s,border-color .3s}.tplcard:hover{transform:translateY(-4px);border-color:var(--ac);box-shadow:0 18px 40px -18px var(--ac)}.tplcard b{font-size:16px}.tplcard small{color:var(--mu);line-height:1.5;font-size:12.5px}.tplcard .go{margin-top:8px;font-size:12.5px;font-weight:800;color:var(--ac)}.tpmono{width:46px;height:46px;border-radius:14px;background:var(--s2);display:grid;place-items:center;font-weight:800;font-size:14px;letter-spacing:.05em;color:var(--mu);margin-bottom:2px}
 .repdoc .rdh{display:flex;gap:14px;align-items:center;margin-bottom:6px}.repdoc .rdh>div:nth-child(2){flex:1}.repdoc h3{margin:0}.repdoc small{color:var(--mu)}
 .g.mini{grid-template-columns:repeat(auto-fit,minmax(120px,1fr));margin:14px 0}.g.mini .k{padding:12px}.g.mini .k b{font-size:22px}.g.mini .k:after{display:none}
 .aiout h4{margin:18px 0 6px;font-size:15px;color:var(--ac)}.aiout ul{padding-left:20px;margin:4px 0}.aiout li{margin:3px 0;line-height:1.55}
@@ -1246,10 +1247,10 @@ FM.score={t:'Score & decide',def:{comm:'3',skills:'3',exp:'3',att:'3'},checkTitl
   if(aiReady()){i.aiPending=true;const iid=i.id;setTimeout(async()=>{try{const r=await api('/api/ai/interview',{candidate:i.cand,role:c?c.role:'',scores:sc,overall:i.score,decision:d.dec,notes:d.notes});const x=S.ints.find(y=>y.id==iid);if(!x)return;x.aiPending=false;x.ai=r;if(!r.ok&&r.flags&&r.flags.length){note(['hr','admin'],'⚖ Interview of '+x.cand+': '+r.flags[0]);S.log[0].by='Hub AI';S.log[0].role='';S.log[0].uid=''}emit()}catch(e){const x=S.ints.find(y=>y.id==iid);if(x){x.aiPending=false;emit()}}},60)}}};
 
 // ---- state for the new rooms ----
-ui.rp=ui.rp||{period:'daily',date:todayKey(),lvl:0};
+ui.rp=ui.rp||{period:'daily',date:todayKey(),lvl:0,tpl:''};
 ui.at=ui.at||{day:todayKey()};
 Object.assign(LOADERS,{
- reports(){const r=ui.rp;r.loading=true;api('/api/admin/overview?period='+r.period+'&date='+r.date).then(o=>{r.ov=o;r.loading=false;if(r.lvl==2&&r.uid)return openRep(r.uid);refreshMain()}).catch(e=>{r.loading=false;r.err=e.message;refreshMain()})},
+ reports(){const r=ui.rp;r.loading=true;api('/api/admin/overview?period='+r.period+'&date='+r.date).then(o=>{r.ov=o;r.err=null;r.loading=false;if(r.lvl==2&&r.uid)return openRep(r.uid);refreshMain()}).catch(e=>{r.loading=false;r.err=e.message;refreshMain()})},
  attendance(){const a=ui.at;Promise.all([api('/api/att/day?day='+a.day),a.qr?Promise.resolve(a.qr):api('/api/att/qr')]).then(([d,q])=>{a.d=d;a.qr=q;refreshMain()}).catch(e=>{a.err=e.message;refreshMain()})},
  myatt(){if(!ui.me.id)return;api('/api/att/mine?uid='+ui.me.id).then(m=>{const w=ui.ma=ui.ma||{};const was=w.m&&w.m.linked;w.m=m;if(w.link&&m.linked&&!was){w.link=null;toast('📱 Phone linked');haptic('success')}refreshMain()}).catch(()=>{})},
  myreport(){if(!ui.me.id)return;api('/api/myreports?uid='+ui.me.id).then(l=>{ui.mr=ui.mr||{period:'daily'};ui.mr.list=l;refreshMain()}).catch(()=>{})}
@@ -1257,7 +1258,10 @@ Object.assign(LOADERS,{
 async function openRep(uid){const r=ui.rp,pp=Object.values(r.ov.positions||{}).flat().find(x=>x.id==uid);r.uid=uid;r.lvl=2;r.rep=null;
  if(pp&&pp.report){try{r.rep=await api('/api/admin/report?id='+pp.report.id)}catch(e){}}refreshMain()}
 Object.assign(A,{
- rptab(k){Object.assign(ui.rp,{period:k,lvl:ui.rp.lvl==2?1:ui.rp.lvl,rep:null});LOADERS.reports()},
+ rptab(k){Object.assign(ui.rp,{period:k,rep:null,err:null});LOADERS.reports()},
+ rptpl(k){Object.assign(ui.rp,{tpl:k,lvl:0,role:'',uid:'',rep:null,err:null});LOADERS.reports()},
+ rpback(){Object.assign(ui.rp,{tpl:'',lvl:0,role:'',uid:'',rep:null,err:null});refreshMain()},
+ rpretry(){LOADERS.reports()},
  rpos(role){Object.assign(ui.rp,{lvl:1,role,uid:null,rep:null});refreshMain()},
  rperson(uid){openRep(uid)},
  rpup(l){ui.rp.lvl=+l;if(+l<2)ui.rp.rep=null;refreshMain()},
@@ -1275,7 +1279,7 @@ Object.assign(A,{
  async attposter(){try{const d=await api('/api/att/poster');saveFile(d.name,d.html);toast('⬇ Poster downloaded — open it and print')}catch(e){toast('✖ '+e.message)}},
  async attunlink(uid){try{await api('/api/att/unlink',{uid});toast('Phone unlinked');LOADERS.attendance()}catch(e){toast('✖ '+e.message)}}
 });
-document.addEventListener('change',ev=>{const k=ev.target.dataset&&ev.target.dataset.ch;if(k=='rp.date'){ui.rp.date=ev.target.value||todayKey();ui.rp.lvl=Math.min(ui.rp.lvl,1);LOADERS.reports()}if(k=='at.day'){ui.at.day=ev.target.value||todayKey();LOADERS.attendance()}});
+document.addEventListener('change',ev=>{const k=ev.target.dataset&&ev.target.dataset.ch;if(k=='rp.date'){ui.rp.date=ev.target.value||todayKey();LOADERS.reports()}if(k=='at.day'){ui.at.day=ev.target.value||todayKey();LOADERS.attendance()}});
 document.addEventListener('submit',async ev=>{if(ev.target.id!=='attsetf')return;ev.preventDefault();ev.stopImmediatePropagation();const d=Object.fromEntries(new FormData(ev.target));
  try{await api('/api/att/settings',{start:d.start,officeOnly:!!d.officeOnly,base:d.base||''});ui.at.qr=null;toast('✔ Attendance settings saved');LOADERS.attendance()}catch(e){toast('✖ '+e.message)}},true);
 
@@ -1309,22 +1313,61 @@ Object.assign(V,{
   <div class="card letsgo">${seg(m.period,'mrp')}<button class="lgbtn ${m.busy?'busy':''}" data-a=letsgo ${m.busy?'disabled':''}><span>${m.busy?'Writing your report…':'Let’s get it'}</span><i>✨</i></button>${m.busy?'<div class=building><i></i></div>':''}${aiReady()?'':'<p class=sub>AI isn’t switched on, so the report will contain your figures without the written summary.</p>'}</div>
   ${m.out?(m.out.err?`<div class=card><p class=bad>✖ ${esc(m.out.err)}</p></div>`:`<div class="card repdoc"><div class=rdh><div><h3>${esc(m.out.label)}</h3><small>${m.out.ai?'Written by Hub AI':'Figures from the system'} · sent to Admin ✓</small></div></div>${repKpis(m.out.stats)}<div class=aiout>${md(m.out.text)}</div></div>`):''}
   ${(m.list||[]).length?`<div class=card><h3>Sent before</h3>${tb(['Period','When','Written by'],m.list.map(r=>[esc(r.label),agoT(r.t),r.ai?'Hub AI':'System']))}</div>`:''}`},
- reports(){if(ui.me.r!='admin')return'<div class=empty>Reports are received in the Admin workspace.</div>';const r=ui.rp,ov=r.ov;
-  const head=`<div class=hrow><div><h1>Reports</h1><div class=sub>${ov?esc(ov.window.label):'…'} · everything your team sends with “Let’s get it”, plus attendance and activity from the system.</div></div>
-   <div class=rptools>${seg(r.period,'rptab')}<input type=date class=datein data-ch="rp.date" aria-label="Report date" value="${r.date}" max="${todayKey()}">${btn('⬇ All positions','rpdl|all','p')}</div></div>`;
+ reports(){if(ui.me.r!='admin')return'<div class=empty>Reports are received in the Admin workspace.</div>';
+  const r=ui.rp,ov=r.ov;
+  const TPL={overview:['OV','Company overview','Every position side by side — reports sent, attendance and actions for the chosen period.'],
+   attendance:['AT','Attendance & time','Days present, days late, average arrival and hours on site — every person in one table.'],
+   activity:['AC','Activity & output','What everyone actually did: actions per person, ranked, with days present.'],
+   compliance:['SR','Reports sent','Who sent their “Let’s get it” report for this period — and who is still missing.'],
+   person:['PR','One person','Open any person’s full report: their figures, their report text, and a download.']};
+  const tpl=TPL[r.tpl]?r.tpl:'';
+  const gtools=`<div class=rptools>${seg(r.period,'rptab')}<input type=date class=datein data-ch="rp.date" aria-label="Report date" value="${r.date}" max="${todayKey()}"></div>`;
+  if(!tpl){const ppl=ov?Object.values(ov.positions).flat():[];
+   return`<h1>Reports</h1><div class=sub>Choose a template. Every number here is worked out from what the team actually did in the system — what they sent, when they came, and what they moved.</div>
+   ${gtools}
+   <div class=tplgrid>${Object.keys(TPL).map(k=>{const m=TPL[k][0],t=TPL[k][1],dd=TPL[k][2];return`<button class=tplcard data-a="rptpl|${k}"><div class=tpmono>${m}</div><b>${t}</b><small>${dd}</small><span class=go>Open →</span></button>`}).join('')}</div>
+   ${ov?`<p class=sub>${Object.keys(ov.positions).length} position${Object.keys(ov.positions).length==1?'':'s'} · ${ppl.length} people · ${esc(ov.window.label)}</p>`:'<div class=sub>Loading the numbers for this period…</div>'}`}
+  const ttl=TPL[tpl][1],tdesc=TPL[tpl][2];
+  const head=`<div class=hrow><div><h1>${ttl}</h1><div class=sub>${ov?esc(ov.window.label):'…'} · ${tdesc}</div></div>
+   <div class=rptools>${seg(r.period,'rptab')}<input type=date class=datein data-ch="rp.date" aria-label="Report date" value="${r.date}" max="${todayKey()}">${btn('⬇ Download','rpdl|'+(r.lvl==2?'user':r.lvl==1?'position':'all'),'p')}${btn('Templates','rpback')}</div></div>`;
+  if(r.err)return head+`<div class=card><p class=bad>${esc(r.err)}</p><div class=row>${btn('Try again','rpretry','p')}</div></div>`;
   if(!ov)return head+'<div class=empty>Loading…</div>';
-  const crumbs=`<div class=crumbs><button data-a="rpup|0" class="${r.lvl==0?'on':''}">All positions</button>${r.lvl>=1?`<span>›</span><button data-a="rpup|1" class="${r.lvl==1?'on':''}">${R[r.role]?R[r.role].n:''}</button>`:''}${r.lvl==2?`<span>›</span><button class=on>${esc((Object.values(ov.positions).flat().find(x=>x.id==r.uid)||{}).name||'')}</button>`:''}</div>`;
-  if(r.lvl==0){const roles=Object.keys(R).filter(k=>k!='admin');
-   return head+crumbs+`<div class=pgrid>${roles.map(k=>{const ps=ov.positions[k]||[],sent=ps.filter(p=>p.report).length,pres=ps.reduce((s,p)=>s+(p.stats.daysPresent?1:0),0),acts=ps.reduce((s,p)=>s+p.stats.actions,0);
-    return`<button class="pcard" data-a="rpos|${k}" style="--c:${R[k].c}" ${ps.length?'':'disabled'}><div class=pci>${R[k].i}</div><b>${R[k].n}</b><small>${ps.length?ps.length+' '+(ps.length==1?'person':'people'):'Nobody yet'}</small>
-     ${ps.length?`<div class=pmeter><i style="width:${sent/ps.length*100}%"></i></div><div class=pstats><span><b>${sent}/${ps.length}</b> reports</span><span><b>${pres}</b> present</span><span><b>${acts}</b> actions</span></div>`:''}</button>`}).join('')}</div>`}
-  if(r.lvl==1){const ps=ov.positions[r.role]||[];
-   return head+crumbs+`<div class=hrow><h3 style="margin:0">${R[r.role].i} ${R[r.role].n} · ${ps.length} ${ps.length==1?'person':'people'}</h3>${btn('⬇ Download this position','rpdl|position')}</div>
-   <div class=pgrid>${ps.map(p=>`<button class="pcard person" data-a="rperson|${p.id}" style="--c:${R[r.role].c}"><div class=pav>${initials(p.name)}</div><b>${esc(p.name)}</b><small>${p.id}</small>${p.report?bdg(p.report.ai?'AI report':'Report sent'):bdg('No report')}
-    <div class=pstats><span><b>${p.stats.actions}</b> actions</span><span><b>${p.stats.daysPresent}</b> present</span><span><b>${p.stats.lateDays}</b> late</span></div></button>`).join('')||'<div class=empty>Nobody in this position yet.</div>'}</div>`}
-  const p=Object.values(ov.positions).flat().find(x=>x.id==r.uid)||{stats:{}},rep=r.rep;
-  return head+crumbs+`<div class="card repdoc"><div class=rdh><div class=pav>${initials(p.name)}</div><div><h3>${esc(p.name)}</h3><small>${esc(p.dept||'')} · ${esc(p.id||'')} · ${esc(ov.window.label)}</small></div>${btn('⬇ Download','rpdl|user','p')}</div>
-   ${repKpis(p.stats)}${rep?`<p class=sub>${rep.ai?'Written by Hub AI':'Figures from the system'} · sent ${agoT(rep.t)}</p><div class=aiout>${md(rep.text)}</div>`:`<div class=warn>No report was sent for this period. The figures above come straight from the system and their QR check-ins.</div>`}</div>`}
+  const ppl=Object.entries(ov.positions).flatMap(e=>e[1].map(p=>Object.assign({role:e[0]},p)));
+  const K=(l,v)=>`<div class=k><span>${l}</span><b>${v}</b></div>`;
+  const sum=(L,f)=>L.reduce((s,x)=>s+(((x.stats||{})[f])||0),0);
+  const kpibox=L=>`<div class="g mini">${K('People',L.length)}${K('Reports sent',L.filter(p=>p.report).length)}${K('Actions',sum(L,'actions'))}${K('Days present',sum(L,'daysPresent'))}${K('Days late',sum(L,'lateDays'))}</div>`;
+  const cur=r.uid?(ppl.find(x=>x.id==r.uid)||{}).name:'';
+  const crumbs=`<div class=crumbs><button data-a="rpback">Templates</button><span>›</span><button class=on>${ttl}</button>${tpl!='person'&&r.lvl>=1&&r.role?`<span>›</span><button data-a="rpup|0" class="${r.lvl==1?'on':''}">${R[r.role]?R[r.role].n:''}</button>`:''}${r.lvl==2&&cur?`<span>›</span><button class=on>${esc(cur)}</button>`:''}</div>`;
+  const posGrid=()=>{const roles=Object.keys(R).filter(k=>k!='admin');return`<div class=pgrid>${roles.map(k=>{const ps=ov.positions[k]||[],sent=ps.filter(p=>p.report).length,pres=ps.reduce((s,p)=>s+(p.stats.daysPresent?1:0),0),acts=sum(ps,'actions');
+   return`<button class="pcard" data-a="rpos|${k}" style="--c:${R[k].c}" ${ps.length?'':'disabled'}><div class=pci>${R[k].i}</div><b>${R[k].n}</b><small>${ps.length?ps.length+' '+(ps.length==1?'person':'people'):'Nobody yet'}</small>
+    ${ps.length?`<div class=pmeter><i style="width:${sent/ps.length*100}%"></i></div><div class=pstats><span><b>${sent}/${ps.length}</b> reports</span><span><b>${pres}</b> present</span><span><b>${acts}</b> actions</span></div>`:''}</button>`}).join('')}</div>`};
+  const pplGrid=(ps,role)=>`<div class=pgrid>${ps.map(p=>`<button class="pcard person" data-a="rperson|${p.id}" style="--c:${(R[p.role||role]||R.admin).c}"><div class=pav>${initials(p.name)}</div><b>${esc(p.name)}</b><small>${esc(p.id)}</small>${p.report?bdg(p.report.ai?'AI report':'Report sent'):bdg('No report')}
+   <div class=pstats><span><b>${(p.stats||{}).actions||0}</b> actions</span><span><b>${(p.stats||{}).daysPresent||0}</b> present</span><span><b>${(p.stats||{}).lateDays||0}</b> late</span></div></button>`).join('')||'<div class=empty>Nobody here yet.</div>'}</div>`;
+  const personDoc=()=>{const p=ppl.find(x=>x.id==r.uid)||{stats:{}},rep=r.rep;
+   return`<div class="card repdoc"><div class=rdh><div class=pav>${initials(p.name||'?')}</div><div><h3>${esc(p.name||'')}</h3><small>${esc(p.dept||'')} · ${esc(p.id||'')} · ${esc(ov.window.label)}</small></div>${btn('⬇ Download','rpdl|user','p')}</div>
+    ${repKpis(p.stats)}${rep?`<p class=sub>${rep.ai?'Written by Hub AI':'Figures from the system'} · sent ${agoT(rep.t)}</p><div class=aiout>${md(rep.text)}</div>`:`<div class=warn>No report was sent for this period. The figures above come straight from the system and their QR check-ins.</div>`}</div>`};
+  if(tpl=='attendance'){const L=ppl.slice().sort((a,b)=>R[a.role].n.localeCompare(R[b.role].n)||a.name.localeCompare(b.name));
+   const mins=L.map(x=>String((x.stats||{}).avgArrival||'')).filter(s=>/^\d{1,2}:\d{2}$/.test(s)).map(s=>{const hp=s.split(':'),h=+hp[0],m=+hp[1];return h*60+m});
+   const tot=mins.reduce((a,b)=>a+b,0);
+   const avgAll=mins.length?String(Math.floor(tot/mins.length/60)).padStart(2,'0')+':'+String(Math.round(tot/mins.length%60)).padStart(2,'0'):'—';
+   return head+crumbs+`<div class="g mini">${K('People',L.length)}${K('Days present',sum(L,'daysPresent'))}${K('Days late',sum(L,'lateDays'))}${K('Hours on site',sum(L,'hoursOnSite'))}${K('Avg arrival',avgAll)}</div>
+    ${tb(['Person','Position','Present','Late','Avg arrival','Hours on site'],L.map(x=>[`<b>${esc(x.name)}</b><br><small>${esc(x.id)}</small>`,R[x.role].n,(x.stats||{}).daysPresent||0,(x.stats||{}).lateDays||0,(x.stats||{}).avgArrival||'—',(x.stats||{}).hoursOnSite||0]).concat([['<b>Total</b>','',`<b>${sum(L,'daysPresent')}</b>`,`<b>${sum(L,'lateDays')}</b>`,`<b>${avgAll}</b>`,`<b>${sum(L,'hoursOnSite')}</b>`]]))}
+    <p class=sub>Attendance comes from QR check-ins at the door. “Avg arrival” is the average time this person clocked in during the period.</p>`}
+  if(tpl=='activity'){const L=ppl.slice().sort((a,b)=>((b.stats||{}).actions||0)-((a.stats||{}).actions||0)||a.name.localeCompare(b.name));
+   const active=L.filter(x=>((x.stats||{}).actions||0)>0);
+   return head+crumbs+`<div class="g mini">${K('Total actions',sum(L,'actions'))}${K('People active',active.length+'/'+L.length)}${K('Top person',L.length?esc(L[0].name):'—')}${K('Reports sent',L.filter(p=>p.report).length)}</div>
+    ${tb(['#','Person','Position','Actions','Present','Report'],L.map((p,i)=>[i+1,`<b>${esc(p.name)}</b><br><small>${esc(p.id)}</small>`,R[p.role].n,`<b>${((p.stats||{}).actions)||0}</b>`,(p.stats||{}).daysPresent||0,p.report?bdg(p.report.ai?'AI report':'Sent'):bdg('Missing')]))}
+    <p class=sub>Actions are counted from what each person did in the system during the period — candidates moved, calls handled, tickets resolved, leave logged and more.</p>`}
+  if(tpl=='compliance'){const sent=ppl.filter(p=>p.report).length,ai=ppl.filter(p=>p.report&&p.report.ai).length,pct=ppl.length?Math.round(sent/ppl.length*100):0;
+   return head+crumbs+`<div class="g mini">${K('Sent',sent+'/'+ppl.length)}${K('Missing',ppl.length-sent)}${K('Written by AI',ai)}${K('Completion',pct+'%')}</div>
+    <div class=pgrid>${Object.keys(R).filter(k=>k!='admin').map(k=>{const ps=ov.positions[k]||[];if(!ps.length)return'';const s=ps.filter(p=>p.report).length,missing=ps.filter(p=>!p.report).map(p=>p.name);
+     return`<button class="pcard" data-a="rpos|${k}" style="--c:${R[k].c}"><div class=pci>${R[k].i}</div><b>${R[k].n}</b><small><b>${s}/${ps.length}</b> sent</small><div class=pmeter><i style="width:${ps.length?s/ps.length*100:0}%"></i></div><div class=pstats><span>${missing.length?`<b>${missing.length}</b> missing: ${esc(missing.slice(0,3).join(', '))}${missing.length>3?' and '+(missing.length-3)+' more':''}`:'<b>Everyone sent theirs</b>'}</span></div></button>`}).join('')}</div>
+    <p class=sub>Select a position to see each person’s report, their figures, and download it.</p>`}
+  if(tpl=='person'){if(r.lvl==2&&r.uid)return head+crumbs+personDoc();return head+crumbs+kpibox(ppl)+pplGrid(ppl)}
+  if(r.lvl==1)return head+crumbs+pplGrid(ov.positions[r.role]||[],r.role);
+  if(r.lvl==2)return head+crumbs+personDoc();
+  return head+crumbs+kpibox(ppl)+posGrid();
+ }
 });
 const repKpis=s=>`<div class="g mini"><div class=k><span>Actions</span><b>${s.actions||0}</b></div><div class=k><span>Days present</span><b>${s.daysPresent||0}</b></div><div class=k><span>Days late</span><b>${s.lateDays||0}</b></div><div class=k><span>Avg arrival</span><b>${s.avgArrival||'—'}</b></div><div class=k><span>Hours on site</span><b>${s.hoursOnSite||0}</b></div></div>`;
 

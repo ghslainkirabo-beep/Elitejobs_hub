@@ -590,11 +590,11 @@ const server = http.createServer((req, res) => {
   if (p === '/api/att/settings' && post) return jsonBody(req, res, 1e4, b => office.setCfg(b, req));
   if (p === '/api/att/rotate' && post) return jsonBody(req, res, 1e4, () => { const c = office.rotate(); office.secEvent('The attendance QR code was replaced. Print and put up the new one.', ['admin', 'it']); return c; });
   // ---- reports ----
-  if (p === '/api/myreport' && post) return jsonBody(req, res, 1e4, b => office.makeReport(b.uid ? V.id(b.uid, 'person') : '', V.oneOf(String(b.period || 'daily'), ['daily', 'weekly', 'monthly'], 'period')));
+  if (p === '/api/myreport' && post) return jsonBody(req, res, 1e4, b => office.makeReport(b.uid ? V.id(b.uid, 'person') : '', V.oneOf(String(b.period || 'daily'), ['daily', 'weekly', 'monthly', 'annual'], 'period')));
   if (p === '/api/myreports') return json(res, 200, office.myReports(url.searchParams.get('uid') || ''));
-  if (p === '/api/admin/overview') return json(res, 200, office.overview(V.oneOf(url.searchParams.get('period') || 'daily', ['daily', 'weekly', 'monthly'], 'period'), V.day(url.searchParams.get('date') || '')));
+  if (p === '/api/admin/overview') return json(res, 200, office.overview(V.oneOf(url.searchParams.get('period') || 'daily', ['daily', 'weekly', 'monthly', 'annual'], 'period'), V.day(url.searchParams.get('date') || '')));
   if (p === '/api/admin/report') return json(res, 200, office.getReport(url.searchParams.get('id') ? V.id(url.searchParams.get('id'), 'report') : ''));
-  if (p === '/api/admin/download') { try { return json(res, 200, office.docFor(V.oneOf(url.searchParams.get('scope') || 'all', ['all', 'user', 'position'], 'scope'), { uid: url.searchParams.get('uid') ? V.id(url.searchParams.get('uid'), 'person') : '', role: url.searchParams.get('role') ? V.oneOf(url.searchParams.get('role'), Object.keys(POSITIONS), 'position') : '', period: V.oneOf(url.searchParams.get('period') || 'daily', ['daily', 'weekly', 'monthly'], 'period'), date: V.day(url.searchParams.get('date') || '') })); } catch (e) { return json(res, 400, { error: e.message }); } }
+  if (p === '/api/admin/download') { try { return json(res, 200, office.docFor(V.oneOf(url.searchParams.get('scope') || 'all', ['all', 'user', 'position'], 'scope'), { uid: url.searchParams.get('uid') ? V.id(url.searchParams.get('uid'), 'person') : '', role: url.searchParams.get('role') ? V.oneOf(url.searchParams.get('role'), Object.keys(POSITIONS), 'position') : '', period: V.oneOf(url.searchParams.get('period') || 'daily', ['daily', 'weekly', 'monthly', 'annual'], 'period'), date: V.day(url.searchParams.get('date') || '') })); } catch (e) { return json(res, 400, { error: e.message }); } }
   if (p === '/api/ai/interview' && post) return jsonBody(req, res, 2e4, b => ai.interviewReview(b));
 
   if (p === '/api/state' && req.method === 'GET') return json(res, 200, loadState() || {});
