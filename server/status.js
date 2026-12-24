@@ -75,9 +75,9 @@ module.exports = function ({ DATA_DIR, urgent, sendSms, smsReady, appendActivity
       const done = [];
       for (const x of list) {
         const text = x.why === 'reset' ? `Elite Jobs Rwanda: your code to set a new password is ${x.code}. It works for 30 minutes. Never share it.` : `Elite Jobs Rwanda: your account code is ${x.code}. It works for 30 minutes. Never share it.`;
-        try { await sendSms(x.phone, text); done.push(x.phone); } catch (e) { smsLast = { t: Date.now(), ok: false, err: e.message, n: list.length }; }
+        try { await sendSms(x.phone, text); done.push({ phone: x.phone, t: x.t }); } catch (e) { smsLast = { t: Date.now(), ok: false, err: e.message, n: list.length }; }
       }
-      if (done.length) { await urgent.remote('/api/hub/sms-out/ack', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phones: done }) }); smsLast = { t: Date.now(), ok: true, err: '', n: done.length };
+      if (done.length) { await urgent.remote('/api/hub/sms-out/ack', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phones: done.map(x => x.phone), receipts: done }) }); if (done.length === list.length) smsLast = { t: Date.now(), ok: true, err: '', n: done.length };
         appendActivity({ t: Date.now(), by: 'Website', uid: '', role: 'web', text: `sent ${done.length} account code${done.length > 1 ? 's' : ''} by SMS` }); }
     } catch (e) { smsLast = { t: Date.now(), ok: false, err: e.message, n: 0 }; } finally { smsBusy = false; }
   }
