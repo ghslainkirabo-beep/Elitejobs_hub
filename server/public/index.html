@@ -779,19 +779,19 @@ const D='Dashboard|▦|dash',IN='Inbox|🔔|inbox',AC='Activity|⚡|log',DR='Dir
 const SP_IC='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-2px"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>';
 // walk-in registration fee: 2,000 RWF
 const WI_FEES=[2000];
-const AK='Ask Hub AI|💬|ask',RP='Reports|📊|reports',INS='Insights|🔮|insights',WI='Register walk-in|🪪|form|walkin',WL='Walk-ins|🧾|cands|walkin',MT='Match to vacancy|🎯|match';
+const AK='Ask Hub AI|💬|ask',RP='Reports|📊|reports',INS='Insights|🔮|insights',WL='Walk-ins|🧾|walkins',WLA='ELITE walkins|👑|wlarch',MT='Match to vacancy|🎯|match';
 const R={
-admin:{n:'Admin',i:'🛡️',c:'#2140db',nav:P([['Overview',D,IN,AC],['Intelligence','Reports|📊|reports','Attendance|🕘|attendance',INS,AK],['Me','My attendance|📱|myatt'],['People','Staff page|'+SP_IC+'|staffpage','Users & access|👥|staff|users',DR,'Leave|🌴|leaves|all','Broadcast|📣|form|broadcast'],['Operations','All tickets|🎫|tickets|all','Calls|📞|calls|all','Visitors|🚪|visitors|all','Recruitment|🧲|cands|all',WL,RM,'Services|🛰|svc'],['System','Audit log|📜|log','Settings|⚙️|settings']])},
+admin:{n:'Admin',i:'🛡️',c:'#2140db',nav:P([['Overview',D,IN,AC],['Intelligence','Reports|📊|reports','Attendance|🕘|attendance',INS,AK],['Me','My attendance|📱|myatt'],['People','Staff page|'+SP_IC+'|staffpage','Users & access|👥|staff|users',DR,'Leave|🌴|leaves|all','Broadcast|📣|form|broadcast'],['Operations','All tickets|🎫|tickets|all','Calls|📞|calls|all','Visitors|🚪|visitors|all','Recruitment|🧲|cands|all',WL,WLA,RM,'Services|🛰|svc'],['System','Audit log|📜|log','Settings|⚙️|settings']])},
 it:{n:'IT Support',i:'🛠️',c:'#2b7fd4',nav:P([['Overview',D,IN],['Me','My attendance|📱|myatt','My report|📝|myreport'],['Workbench','Workbench|🛠|workbench'],['IT Control','THE HUB UPDATE|🧠|hubupdate','System control|🧯|sysctl','Burn|🔥|burn','Notices|📣|push','Deploy update|🧬|deploy','AI settings|⚙️|aiset'],['Support','Open tickets|🎫|tickets|open','Critical|🔥|tickets|crit','Resolved|✅|tickets|done','New ticket|➕|form|ticket','Call escalations|📞|calls|active'],['Infrastructure','Service status|🛰|svc','Add a service|➕|form|svcadd','Access control|🔐|staff|users',DR],['Insights',INS,AK,AC]])},
-hr:{n:'HR Manager',i:'🧑‍💼',c:'#c95076',nav:P([['Overview',D,IN],['Me','My attendance|📱|myatt','My report|📝|myreport'],['People','Employees|👥|staff|all','Leave requests|🌴|leaves|pending','All leave|🗂️|leaves|all','Log leave|➕|form|leave'],['Talent','Candidates|🧲|cands|all',WL,'Add candidate|➕|form|cand',MT,'Schedule interview|📅|form|interview','Interviews|🎤|ints|all','Offers|🎁|cands|offer'],['Intelligence',AK],['Company',BC,AC]])},
-ops:{n:'Operations',i:'📈',c:'#31a95b',nav:P([['Overview',D,IN],['Me','My attendance|📱|myatt','My report|📝|myreport'],['Live','Live floor|📞|calls|all','Ticket SLA|⏱️|tickets|open','On site|🚪|visitors|in'],['Resources',RM,'Add a room|➕|form|roomadd','Services|🛰|svc','Staffing|👥|staff|all'],['Pipeline','Recruitment|🧲|cands|all',WL,'Leave|🌴|leaves|all'],['Intelligence',INS,AK],['Company',BC,AC]])},
+hr:{n:'HR Manager',i:'🧑‍💼',c:'#c95076',nav:P([['Overview',D,IN],['Me','My attendance|📱|myatt','My report|📝|myreport'],['People','Employees|👥|staff|all','Leave requests|🌴|leaves|pending','All leave|🗂️|leaves|all','Log leave|➕|form|leave'],['Talent','Candidates|🧲|cands|all',WL,WLA,'Add candidate|➕|form|cand',MT,'Schedule interview|📅|form|interview','Interviews|🎤|ints|all','Offers|🎁|cands|offer'],['Intelligence',AK],['Company',BC,AC]])},
+ops:{n:'Operations',i:'📈',c:'#31a95b',nav:P([['Overview',D,IN],['Me','My attendance|📱|myatt','My report|📝|myreport'],['Live','Live floor|📞|calls|all','Ticket SLA|⏱️|tickets|open','On site|🚪|visitors|in'],['Resources',RM,'Add a room|➕|form|roomadd','Services|🛰|svc','Staffing|👥|staff|all'],['Pipeline','Recruitment|🧲|cands|all',WL,WLA,'Leave|🌴|leaves|all'],['Intelligence',INS,AK],['Company',BC,AC]])},
 int:{n:'Interview Officer',i:'🎤',c:'#c97a12',nav:P([['Overview',D,IN],['Me','My attendance|📱|myatt','My report|📝|myreport'],['Interviews','Upcoming|📅|ints|scheduled','Score & decide|📝|form|score','Completed|✅|ints|done'],['Candidates','Pipeline|🧲|cands|all',MT,'In interview|🎤|cands|interview','Offers|🎁|cands|offer'],['Team',DR,AK,AC]])},
-front:{n:'Front Desk',i:'🚪',c:'#2f9e7a',nav:P([['Overview',D,IN],['Me','My attendance|📱|myatt','My report|📝|myreport'],['Walk-ins',WI,WL],['Visitors','Check in|✍️|form|visitor','On site|🚪|visitors|in','Expected|🕒|visitors|exp','History|🗂️|visitors|all'],['Today','Interviews today|🎤|ints|scheduled'],['Building',RM,DR,'Absences|🌴|leaves|all'],['Insights',INS,AK,AC]])},
-rec:{n:'Receptionist',i:'☎️',c:'#c67893',nav:P([['Overview',D,IN],['Me','My attendance|📱|myatt','My report|📝|myreport'],['Switchboard','Incoming calls|📞|calls|queue','Active calls|🎧|calls|active','Log a call|➕|form|call'],['Walk-ins',WI,WL],['Messages','Take message|✉️|form|msg','Messages|💬|msgs'],['Visitors','Expect visitor|🕒|form|expect','Expected|🚪|visitors|exp','On site|✍️|visitors|in'],['Building',DR,RM,INS,AK,AC]])},
+front:{n:'Front Desk',i:'🚪',c:'#2f9e7a',nav:P([['Overview',D,IN],['Me','My attendance|📱|myatt','My report|📝|myreport'],['Walk-ins',WL,WLA],['Visitors','Check in|✍️|form|visitor','On site|🚪|visitors|in','Expected|🕒|visitors|exp','History|🗂️|visitors|all'],['Today','Interviews today|🎤|ints|scheduled'],['Building',RM,DR,'Absences|🌴|leaves|all'],['Insights',INS,AK,AC]])},
+rec:{n:'Receptionist',i:'☎️',c:'#c67893',nav:P([['Overview',D,IN],['Me','My attendance|📱|myatt','My report|📝|myreport'],['Switchboard','Incoming calls|📞|calls|queue','Active calls|🎧|calls|active','Log a call|➕|form|call'],['Walk-ins',WL,WLA],['Messages','Take message|✉️|form|msg','Messages|💬|msgs'],['Visitors','Expect visitor|🕒|form|expect','Expected|🚪|visitors|exp','On site|✍️|visitors|in'],['Building',DR,RM,INS,AK,AC]])},
 cc:{n:'Call Center',i:'🎧',c:'#e87551',nav:P([['Overview',D,IN],['Me','My attendance|📱|myatt','My report|📝|myreport'],['Queue','Live queue|📞|calls|queue','Active|🎧|calls|active','Call history|🗂️|calls|done','Log inbound|➕|form|call'],['Tickets','Raise ticket|🎫|form|ticket','All tickets|📋|tickets|all','Resolved|✅|tickets|done'],['Team','Agents|👥|staff|dir','Messages|💬|msgs',INS,AK,AC]])},
 sm:{n:'Social Media Manager',i:'📣',c:'#b84a6e',nav:P([['Overview',D,IN],['Me','My attendance|📱|myatt','My report|📝|myreport'],['Team','Directory|👥|staff|dir','Messages|💬|msgs','Raise ticket|🎫|form|ticket',INS,AK,AC]])},
-rcm:{n:'Recruiting Manager',i:'🧭',c:'#ee8a61',nav:P([['Overview',D,IN],['Me','My attendance|📱|myatt','My report|📝|myreport'],['Talent','Candidates|🧲|cands|all',WL,'Add candidate|➕|form|cand',MT,'Schedule interview|📅|form|interview','Interviews|🎤|ints|all','Offers|🎁|cands|offer'],['Company',BC],['Team','Directory|👥|staff|dir','Messages|💬|msgs','Raise ticket|🎫|form|ticket',INS,AK,AC]])},
-recr:{n:'Recruitment Officer',i:'🧲',c:'#b85c8f',nav:P([['Overview',D,IN],['Me','My attendance|📱|myatt','My report|📝|myreport'],['Talent','Candidates|🧲|cands|all',WL,'Add candidate|➕|form|cand',MT,'Schedule interview|📅|form|interview','Interviews|🎤|ints|all'],['Team','Directory|👥|staff|dir','Messages|💬|msgs','Raise ticket|🎫|form|ticket',INS,AK,AC]])},
+rcm:{n:'Recruiting Manager',i:'🧭',c:'#ee8a61',nav:P([['Overview',D,IN],['Me','My attendance|📱|myatt','My report|📝|myreport'],['Talent','Candidates|🧲|cands|all',WL,WLA,'Add candidate|➕|form|cand',MT,'Schedule interview|📅|form|interview','Interviews|🎤|ints|all','Offers|🎁|cands|offer'],['Company',BC],['Team','Directory|👥|staff|dir','Messages|💬|msgs','Raise ticket|🎫|form|ticket',INS,AK,AC]])},
+recr:{n:'Recruitment Officer',i:'🧲',c:'#b85c8f',nav:P([['Overview',D,IN],['Me','My attendance|📱|myatt','My report|📝|myreport'],['Talent','Candidates|🧲|cands|all',WL,WLA,'Add candidate|➕|form|cand',MT,'Schedule interview|📅|form|interview','Interviews|🎤|ints|all'],['Team','Directory|👥|staff|dir','Messages|💬|msgs','Raise ticket|🎫|form|ticket',INS,AK,AC]])},
 abr:{n:'Abroad Placement Officer',i:'✈️',c:'#2f6fe0',nav:P([['Overview',D,IN],['Me','My attendance|📱|myatt','My report|📝|myreport'],['Talent','Candidates|🧲|cands|all','Add candidate|➕|form|cand',MT],['Team','Directory|👥|staff|dir','Messages|💬|msgs','Raise ticket|🎫|form|ticket',INS,AK,AC]])},
 cro:{n:'Client Relations Officer',i:'🤝',c:'#2a9d63',nav:P([['Overview',D,IN],['Me','My attendance|📱|myatt','My report|📝|myreport'],['Team','Directory|👥|staff|dir','Messages|💬|msgs','Raise ticket|🎫|form|ticket',INS,AK,AC]])},
 salesm:{n:'Sales Manager',i:'💼',c:'#b07a24',nav:P([['Overview',D,IN],['Me','My attendance|📱|myatt','My report|📝|myreport'],['Team','Directory|👥|staff|dir','Messages|💬|msgs','Raise ticket|🎫|form|ticket',INS,AK,AC]])},
@@ -800,8 +800,8 @@ mktm:{n:'Marketing Manager',i:'📊',c:'#4f6cf0',nav:P([['Overview',D,IN],['Me',
 mkt:{n:'Marketing Officer',i:'📢',c:'#7d94f0',nav:P([['Overview',D,IN],['Me','My attendance|📱|myatt','My report|📝|myreport'],['Team','Directory|👥|staff|dir','Messages|💬|msgs','Raise ticket|🎫|form|ticket',INS,AK,AC]])},
 fin:{n:'Finance Manager',i:'🏦',c:'#3572c8',nav:P([['Overview',D,IN],['Me','My attendance|📱|myatt','My report|📝|myreport'],['Team','Directory|👥|staff|dir','Messages|💬|msgs','Raise ticket|🎫|form|ticket',INS,AK,AC]])},
 acct:{n:'Accountant',i:'🧮',c:'#1f7a72',nav:P([['Overview',D,IN],['Me','My attendance|📱|myatt','My report|📝|myreport'],['Team','Directory|👥|staff|dir','Messages|💬|msgs','Raise ticket|🎫|form|ticket',INS,AK,AC]])},
-cash:{n:'Cashier',i:'💵',c:'#2a9d63',nav:P([['Overview',D,IN],['Me','My attendance|📱|myatt','My report|📝|myreport'],['Desk',WL],['Team','Directory|👥|staff|dir','Messages|💬|msgs','Raise ticket|🎫|form|ticket',INS,AK,AC]])},
-trn:{n:'Training & CV Coach',i:'🎓',c:'#a8842a',nav:P([['Overview',D,IN],['Me','My attendance|📱|myatt','My report|📝|myreport'],['Talent','Candidates|🧲|cands|all',WL],['Team','Directory|👥|staff|dir','Messages|💬|msgs','Raise ticket|🎫|form|ticket',INS,AK,AC]])},
+cash:{n:'Cashier',i:'💵',c:'#2a9d63',nav:P([['Overview',D,IN],['Me','My attendance|📱|myatt','My report|📝|myreport'],['Desk',WL,WLA],['Team','Directory|👥|staff|dir','Messages|💬|msgs','Raise ticket|🎫|form|ticket',INS,AK,AC]])},
+trn:{n:'Training & CV Coach',i:'🎓',c:'#a8842a',nav:P([['Overview',D,IN],['Me','My attendance|📱|myatt','My report|📝|myreport'],['Talent','Candidates|🧲|cands|all',WL,WLA],['Team','Directory|👥|staff|dir','Messages|💬|msgs','Raise ticket|🎫|form|ticket',INS,AK,AC]])},
 legal:{n:'Legal & Compliance Officer',i:'⚖️',c:'#5e7172',nav:P([['Overview',D,IN],['Me','My attendance|📱|myatt','My report|📝|myreport'],['Team','Directory|👥|staff|dir','Messages|💬|msgs','Raise ticket|🎫|form|ticket',INS,AK,AC]])},
 asst:{n:'Office Assistant',i:'🗂️',c:'#8fa3a4',nav:P([['Overview',D,IN],['Me','My attendance|📱|myatt','My report|📝|myreport'],['Building',RM,'Visitors on site|🚪|visitors|in'],['Team','Directory|👥|staff|dir','Messages|💬|msgs','Raise ticket|🎫|form|ticket',INS,AK,AC]])}};
 const ago=t=>{const m=Math.round((Date.now()-t)/6e4);return m<1?'now':m<60?m+'m':m<1440?Math.round(m/60)+'h':Math.round(m/1440)+'d'};
@@ -959,7 +959,21 @@ disall(){S.disabled=S.disabled||{};S.disabled.ALL=!S.disabled.ALL;haptic(S.disab
   if(i>=0){a.splice(i,1);note(['admin',k],'“'+esc(l)+'” was RESTORED on '+esc(R[k]?R[k].n:k)+' by IT')}else{a.push(String(l));note(['admin',k],'“'+esc(l)+'” was BURNED on '+esc(R[k]?R[k].n:k)+' — only IT Support can restore it')}emit()},
 pushclear(){S.update=null;note('all','Notice cleared');emit()},
 mdone(i){S.msgs.find(x=>x.id==i).done=true;emit()},
-stf(i){const s=S.staff.find(x=>x.id==i);if(!s||s.role=='it')return;s.on=!s.on;note('admin',s.name+(s.on?' access enabled':' access suspended'));emit()}};
+stf(i){const s=S.staff.find(x=>x.id==i);if(!s||s.role=='it')return;s.on=!s.on;note('admin',s.name+(s.on?' access enabled':' access suspended'));emit()},
+ wlform:()=>{ui.wlForm=!ui.wlForm;if(!ui.wlForm){ui.wlEdit=null;ui.pre={}}haptic('tick');refreshMain()},
+ wlview:v=>{ui.wlView=v;haptic('tick');refreshMain()},
+ wledit:id=>{const c=S.cands.find(x=>x.id==id);if(!c)return;const p=String(c.name||'').trim().split(/\s+/);
+  ui.pre={firstname:p.length>1?p.slice(0,-1).join(' '):p[0]||'',surname:p.length>1?p[p.length-1]:'',gender:c.gender||'',phone:c.phone||'',wa:c.wa?'yes':'no',role:c.role||'',fee:c.fee||'Not paid yet',reclaim:c.reclaim||'',location:c.location||'',natId:c.natId||'',remark:c.remark||'',skills:c.skills||''};
+  ui.wlEdit=id;ui.wlForm=true;A.nav('walkins',undefined,JSON.stringify(ui.pre));haptic('tick')},
+ wlday:d=>{ui.wlq=ui.wlq||{day:'',s:''};ui.wlq.day=d||'';refreshMain()},
+ vfrema:d=>{VF.remDay=d||'';vfRemLoad()},
+ vfedit:(id,app)=>{let c=null;const D=VF.rem&&VF.rem.vacs&&VF.rem.vacs.find(x=>x.id==id);if(D)c=D.cands.find(x=>x.app==app);
+  if(!c){const U=VF.up||{};const vv=(U.vacs||[]).find(x=>x.id==id)||(VF.seen||{})[id];c=vv&&vv.cands&&vv.cands.find(x=>x.app==app)}
+  const r=c&&c.rows&&c.rows[ui.me.id];if(!r||!r.scores){toast('✖ Your marks for this person weren’t found.');return}
+  VF.draft[id+'|'+app]={n:(r.scores||[]).length,sc:(r.scores||[]).slice(),topic:r.topic||''};
+  ui.vfedit=id+'|'+app;haptic('soft');refreshMain()},
+ vfcancel:()=>{ui.vfedit=null;haptic('tick');refreshMain()},
+ vfcand:a=>{ui.vfcd=a||null;haptic('tick');refreshMain()}};
 const names=()=>S.staff.map(s=>s.name);
 const FM={
 ticket:{t:'Raise a ticket',def:()=>({by:ui.me.u,pri:'AI'}),f:[['title','What is the issue?'],['pri','Priority',()=>[['AI','✨ Let AI decide'],'Low','Medium','High','Critical']],['by','Reported by',()=>names().length?names():[ui.me.u]]],go:d=>{const t=id('T'),ai=d.pri=='AI';const sug=ML.techFor();S.tickets.unshift({id:t,title:d.title,by:d.by,pri:ai?'Medium':d.pri,aiPending:ai&&aiReady(),st:'open',as:'',sugg:sug?sug.name:'',t:Date.now()});note(['it','ops'],'New ticket '+t+': '+d.title);setTimeout(()=>aiTriage('tickets',t,d.title,'ticket'),50)}},
@@ -970,7 +984,32 @@ cand:{t:'Add candidate',scan:1,check:d=>ML.dupes(d),f:[['name','Full name'],['ro
 interview:{t:'Schedule interview',f:[['cid','Candidate',()=>S.cands.filter(c=>['applied','screening','interview'].includes(c.st)).map(c=>[c.id,c.name])],['when','When'],['off','Officer',()=>{const o=S.staff.filter(s=>s.role=='int').map(s=>s.name);return o.length?o:['(no Interview Officer yet)']}]],def:{when:'Tomorrow 10:00'},go:d=>{const c=S.cands.find(x=>x.id==d.cid);if(!c)return;c.st='interview';S.ints.unshift({id:id('i'),cand:c.name,when:d.when,off:d.off,st:'scheduled'});note(['int','front','rec'],'Interview: '+c.name+' with '+d.off+', '+d.when)}},
 score:{t:'Score & decide',f:[['iid','Interview',()=>S.ints.filter(i=>i.st=='scheduled').map(i=>[i.id,i.cand+' · '+i.when])],['score','Score (1–10)'],['dec','Decision',[['offer','Recommend offer'],['screening','Hold for review'],['rejected','Reject']]]],def:{score:'8'},go:d=>{const i=S.ints.find(x=>x.id==d.iid);if(!i)return;i.st='done';i.score=d.score;const c=S.cands.find(x=>x.name==i.cand);if(c)c.st=d.dec;note(['hr','ops'],i.cand+' scored '+d.score+'/10, decision: '+d.dec)}},
 call:{t:'Log inbound call',f:[['from','Caller number',null,{type:'tel'}],['topic','What it’s about']],go:d=>{const c=id('C'),sug=ML.agentFor();S.calls.unshift({id:c,...d,st:'queued',sugg:sug?sug.name:'',t:Date.now()});note(['cc','rec'],'Incoming call: '+d.topic);setTimeout(()=>aiTriage('calls',c,d.topic,'call'),50)}},
-walkin:{t:'Register walk-in',scan:1,check:d=>ML.dupes(d),f:[['name','Full name'],['phone','Phone',null,{type:'tel'}],['natId','National ID',null,{opt:1}],['location','Location (district/sector)'],['role','Job type wanted'],['fee','Registration fee',()=>['Not paid yet',...WI_FEES.map(n=>'Paid — '+n.toLocaleString('en-US')+' RWF')]],['skills','Skills / experience',null,{opt:1,area:1}]],go:d=>{S.cands.unshift({id:id('W'),...d,src:'walk-in',st:'applied',t:Date.now(),by:ui.me.u});note(['hr','admin','ops','int'],'Walk-in registered: '+d.name+' ('+d.role+')'+(/^paid/i.test(d.fee)?'':' — fee not paid yet'))}},
+walkin:{t:'Register walk-in',scan:1,
+ f:[['surname','Surname'],['firstname','Name'],['gender','Gender',[['','—'],['f','Female'],['m','Male']]],
+    ['phone','Phone',null,{type:'tel'}],['wa','On WhatsApp',[['no','No'],['yes','Yes — this number is on WhatsApp']]],
+    ['role','Position they came for'],
+    ['fee','Fee payment (elite member)',()=>['Not paid yet',...WI_FEES.map(n=>'Paid — '+n.toLocaleString('en-US')+' RWF')]],
+    ['reclaim','Reclaiming',[['','—'],['refund','Refund — paid back'],['still','Still our member'],['member','Our member']]],
+    ['location','Location (district/sector)',null,{opt:1}],['natId','National ID',null,{opt:1}],
+    ['remark','Remark (e.g. served)',null,{opt:1}],
+    ['skills','Skills / experience',null,{opt:1,area:1}]],
+ def:()=>({wa:'no',reclaim:''}),
+ go:d=>{
+   const name=((d.firstname||'')+' '+(d.surname||'')).trim();
+   if(name.length<2){toast('✖ Write the client’s surname and name.');return}
+   const wa=d.wa==='yes';delete d.wa;
+   const rec={...d,name,wa,src:'walk-in',st:'applied',upd:Date.now()};
+   if(ui.wlEdit){const c=S.cands.find(x=>x.id==ui.wlEdit);ui.wlEdit=null;ui.pre={};
+     if(c){Object.assign(c,rec);note('hr','Walk-in card updated: '+name);toast('✔ Updated '+name+'’s card');emit();return}}
+   const dg=x=>String(x||'').replace(/\D/g,''),nm=x=>String(x||'').trim().toLowerCase();
+   let hit=null;
+   if(dg(d.phone).length>=8)hit=S.cands.find(c=>c.src=='walk-in'&&dg(c.phone)==dg(d.phone));
+   if(!hit&&name.length>2)hit=S.cands.find(c=>c.src=='walk-in'&&nm(c.name)==nm(name)&&(!d.gender||!c.gender||c.gender==d.gender));
+   if(hit){Object.assign(hit,rec);note('hr','Walk-in auto-updated (same phone/name): '+name);toast('✔ Existing client updated');emit();return}
+   S.cands.unshift({id:id('W'),...rec,t:Date.now(),by:ui.me.u});
+   note(['hr','admin','ops','int'],'Walk-in registered: '+name+' ('+d.role+')'+(/^paid/i.test(d.fee)?'':' — fee not paid yet'));
+   toast('✔ '+name+' is registered');emit();
+ }},
 svcadd:{t:'Add a service',f:[['name','Service name (e.g. Internet, Printer, Email)']],go:d=>{S.svc.unshift({id:id('S'),name:d.name,up:true});note(['it','ops'],'Service added: '+d.name)}},
 roomadd:{t:'Add a room',f:[['name','Room name']],go:d=>{S.rooms.unshift({id:id('R'),name:d.name,by:''});note(['ops','admin'],'Room added: '+d.name)}},
 msg:{t:'Take a message',f:[['to','For',names],['text','Message']],go:d=>{S.msgs.unshift({id:id('m'),...d,from:actor(),done:false});note('admin',d.to+' has a new message')}},
@@ -1044,7 +1083,7 @@ function md(t){const L=esc(t).split('\n');let o='',inL=false;L.forEach(l=>{const
 // error instead of its content — only IT Support can restore it. IT itself is never restricted.
 const burnedRoom=(r,l)=>!!(r&&l&&ui.me&&ui.me.r!='it'&&S.burns&&Array.isArray(S.burns[r])&&S.burns[r].includes(l));
 function burnCard(e){return `<div class="card" style="text-align:center;padding:42px 26px"><div style="font-size:46px;margin-bottom:8px">⛔</div><h3>System error</h3><p class=sub>This room is temporarily disabled on <b>${esc(R[ui.r]?R[ui.r].n:ui.r)}</b>. It was burned by System control — only IT Support can restore it.</p><p class=sub><small>Code BURN · ${esc(e&&e.l||'')}</small></p></div>`}
-function refreshMain(){const e=flat(ui.r)[ui.v];if(!e)return;const m=$('#main'),st=m.scrollTop;VS={};m.innerHTML=(burnedRoom(ui.r,e.l)?burnCard(e):V[e.b](e.g))||'';m.scrollTop=st}
+function refreshMain(){const ae0=document.activeElement;if(ae0&&/^(INPUT|TEXTAREA)$/.test(ae0.tagName)&&ae0.closest&&ae0.closest('#main form'))return;const e=flat(ui.r)[ui.v];if(!e)return;const m=$('#main'),st=m.scrollTop;VS={};m.innerHTML=(burnedRoom(ui.r,e.l)?burnCard(e):V[e.b](e.g))||'';m.scrollTop=st}
 const aiNote=()=>AIS&&!AIS.ready?`<div class="card ainote">🧠 AI isn’t switched on yet. ${(ui.me.r=='it'&&((S.staff||[]).length?((S.staff||[]).find(x=>x.id===ui.me.id)||{}).builtin:true))?'Add the AI key in <b>IT Control → AI settings</b>.':'IT Support can turn it on in AI settings.'} The offline features still work.</div>`:'';
 
 // ===================== local machine learning (works with no internet) =====================
@@ -2590,9 +2629,12 @@ function vfKeep(v,g){const K=(v.hr&&v.hr.keep)||[];return`<article class="vfcard
 
 // ---------- State a vacancy ----------
 FM.vfnew={t:'State a vacancy',f:[['title','Position'],['employer','Employer',null,{opt:1}],['loc','Where'],['need','How many people',null,{type:'number'}],['salMin','Pay from (RWF)',null,{opt:1}],['salMax','Pay up to (RWF)',null,{opt:1}],
- ['desc','What the job is',null,{opt:1,area:1}],['reqs','Requirements (one per line)',null,{opt:1,area:1}],['cv','CV',[['1','Required'],['0','Not required']]],['dip','Diploma or certificate',[['0','Not required'],['1','Required']]],['gender','Who can apply',[['any','Everyone'],['f','Women only'],['m','Men only']]]],
- def:()=>({need:1,cv:'1',dip:'0',gender:'any'}),
- go:d=>{api('/api/vf/create',{title:ugUn(d.title),employer:ugUn(d.employer),loc:ugUn(d.loc),need:+d.need||1,salMin:+String(d.salMin).replace(/\D/g,'')||0,salMax:+String(d.salMax).replace(/\D/g,'')||0,desc:ugUn(d.desc),reqs:ugUn(d.reqs),cv:d.cv=='1'&&!NO_CV.test(ugUn(d.title))?true:d.cv=='1',dip:d.dip=='1',gender:d.gender})
+ ['desc','What the job is',null,{opt:1,area:1}],['reqs','Requirements (one per line)',null,{opt:1,area:1}],['cv','CV',[['1','Required'],['0','Not required']]],['dip','Diploma or certificate',[['0','Not required'],['1','Required']]],['gender','Who can apply',[['any','Everyone'],['f','Women only'],['m','Men only']]],
+ ['close','Take the vacancy down from the website',[['0','Not scheduled — keep it up'],['3','In 3 hours'],['6','In 6 hours'],['12','In 12 hours'],['24','In 1 day'],['72','In 3 days'],['168','In 1 week'],['custom','Choose date & time…']]],
+ ['closedt','Exact take-down date & time (used when “Choose date & time” is picked)',null,{opt:1,type:'datetime-local'}]],
+ def:()=>({need:1,cv:'1',dip:'0',gender:'any',close:'0'}),
+ go:d=>{let closeAt=0;if(d.close==='custom'){const t=new Date(d.closedt).getTime();if(!(t>Date.now())){toast('✖ Choose a take-down date & time in the future.');return}closeAt=t}else if(d.close&&d.close!=='0')closeAt=Date.now()+(+d.close)*36e5;
+ api('/api/vf/create',{closeAt,title:ugUn(d.title),employer:ugUn(d.employer),loc:ugUn(d.loc),need:+d.need||1,salMin:+String(d.salMin).replace(/\D/g,'')||0,salMax:+String(d.salMax).replace(/\D/g,'')||0,desc:ugUn(d.desc),reqs:ugUn(d.reqs),cv:d.cv=='1'&&!NO_CV.test(ugUn(d.title))?true:d.cv=='1',dip:d.dip=='1',gender:d.gender})
   .then(()=>{haptic('success');toast('✔ Stated — it’s in My tasks for everyone taking part');vfLoad();vfList('active')}).catch(e=>{haptic('error');toast('✖ '+e.message)})}};
 
 // ---------- Admin: Vacancy access ----------
@@ -2733,7 +2775,7 @@ Object.assign(VF,{up:null,res:null,calls:[],wait:null,rq:{day:'',q:'',min:''},wq
 const vfR1=n=>(Math.round(n*10)/10).toString();
 LOADERS.vfres=()=>vfResLoad();LOADERS.vfwait=()=>vfWaitLoad();
 ['vfres','vfwait'].forEach(b=>{if(!STATIC.includes(b))STATIC.push(b);if(!VF_VIEWS.includes(b))VF_VIEWS.push(b)});
-function vfUpLoad(){return api('/api/vf/upcoming').then(r=>{VF.up=r;vfRefresh()}).catch(e=>{VF.up={err:e.message};vfRefresh()})}
+function vfUpLoad(){return api('/api/vf/upcoming').then(r=>{VF.up=r;VF.seen=VF.seen||{};r.vacs.forEach(v=>VF.seen[v.id]=v);vfRefresh()}).catch(e=>{VF.up={err:e.message};vfRefresh()})}
 function vfResLoad(){const q=VF.rq;return api('/api/vf/results?day='+encodeURIComponent(q.day||'')+'&q='+encodeURIComponent(q.q||'')+'&min='+encodeURIComponent(q.min||'')).then(r=>{VF.res=r;if(!q.day)q.day=r.day;vfRefresh()}).catch(e=>{VF.res={err:e.message};vfRefresh()})}
 function vfWaitLoad(){return api('/api/vf/waiting?day='+encodeURIComponent(VF.wq.day||'')).then(r=>{VF.wait=r;if(!VF.wq.day)VF.wq.day=r.day;vfRefresh()}).catch(e=>{VF.wait={err:e.message};vfRefresh()})}
 function vfCallsLoad(){if(ui.me.r!='cc'&&!vfRights().admin)return;api('/api/vf/calls').then(r=>{VF.calls=r.list;vfRefresh()}).catch(()=>{})}
@@ -2747,14 +2789,14 @@ const vfDayChips=(days,cur,act)=>{const t=new Date(Date.now()+72e5).toISOString(
 // ---------- Upcoming: vacancies approved for interviews ----------
 function vfLeft(t){const m=Math.max(0,Math.round((t-Date.now())/6e4));return m>=60?Math.floor(m/60)+' h '+String(m%60).padStart(2,'0')+' min':m+' min'}
 function vfUpcoming(){const U=VF.up;if(!U){vfUpLoad();return'<h1>Upcoming</h1><div class=sub>Opening…</div>'}if(U.err)return`<h1>Upcoming</h1><p class=bad>${esc(U.err)}</p>`;
- const v=ui.vfu&&U.vacs.find(x=>x.id==ui.vfu);if(v){const c=ui.vfc&&v.cands.find(x=>x.app==ui.vfc);return c?vfForm(v,c,U.officers):vfUpDetail(v)}ui.vfu=null;
+ let v=ui.vfu&&U.vacs.find(x=>x.id==ui.vfu);let ghost=0;if(!v&&ui.vfu&&VF.seen&&VF.seen[ui.vfu]){v=VF.seen[ui.vfu];ghost=1}if(v){const c=ui.vfc&&v.cands.find(x=>x.app==ui.vfc);return c?vfForm(v,c,U.officers):vfUpDetail(v,ghost)}ui.vfu=null;
  return`<h1>Upcoming</h1><div class=sub>Vacancies you approved. Add each recipient, mark your row, and press Done — the form goes to the next interviewer. At 17:30 every card moves to Interview results by itself.</div>
  ${U.vacs.length?`<div class=vfgrid>${U.vacs.map((v,i)=>{const live=v.cands.filter(c=>c.status=='open').length,done=v.cands.filter(c=>c.status=='done').length,fresh=ui.vfnew==v.id;
   return`<button class="vfcard vfup is-open${fresh?' vfin':''}" style="--i:${i}" data-a="vfuopen|${v.id}"><header><div><h3>${esc(v.title)}</h3><small>${esc(v.employer||'')}${v.employer?' · ':''}${v.hr.keep.length} coming on site</small></div>${v.mineWaiting?`<em class=vfflag title="Forms waiting for your marks">${v.mineWaiting}</em>`:''}</header>
   ${v.cands.length?`<div class=vfupst><span><b>${v.cands.length}</b> recipient${v.cands.length==1?'':'s'}</span><span><b>${live}</b> being marked</span><span><b>${done}</b> finished</span></div>`:'<div class=vfnull>No recipient yet</div>'}
   <footer><span class=vfclock data-vfclock="${v.closesAt}">⏱ ${vfLeft(v.closesAt)} until 17:30</span>${v.int.saved?'<span class=vfopen>Saved for everyone</span>':''}</footer></button>`}).join('')}</div>`:'<div class=vfempty><b>Nothing upcoming</b><small>A vacancy arrives here when you tap Approve on it in My tasks.</small></div>'}`}
-function vfUpDetail(v){const isInt=vfRights().int||vfRights().admin,C=v.cands,K=v.hr.keep,free=K.filter(x=>!C.some(c=>c.app==x.app));
- return`<button class=ugback data-a=vfuopen|>← Upcoming</button><div class=vfhead><div><h1>${esc(v.title)}</h1><div class=sub>${esc(v.employer||'')}${v.employer?' · ':''}${K.length} coming on site · <span class=vfclock data-vfclock="${v.closesAt}">⏱ ${vfLeft(v.closesAt)} until 17:30</span></div></div>
+function vfUpDetail(v,ghost){const isInt=vfRights().int||vfRights().admin,C=v.cands,K=v.hr.keep,free=K.filter(x=>!C.some(c=>c.app==x.app));
+ return`${ghost?`<div class=vfghost><b>⚠ This card moved out of Upcoming — someone finished it or rewound it.</b><small>Your marks and notes are safe. Rewind from Interview remarks brings it back here.</small></div>`:''}<button class=ugback data-a=vfuopen|>← Upcoming</button><div class=vfhead><div><h1>${esc(v.title)}</h1><div class=sub>${esc(v.employer||'')}${v.employer?' · ':''}${K.length} coming on site · <span class=vfclock data-vfclock="${v.closesAt}">⏱ ${vfLeft(v.closesAt)} until 17:30</span></div></div>
  ${isInt?`<div class=vfupbtns>${v.int.session?btn('＋ Add recipient','vfrcp|'+v.id,'p'):''}${btn(v.int.saved?'Saved ✓':'Save','vfsave|'+v.id)}${btn('Finish → Interview remarks','vfpushup|'+v.id)}</div>`:''}</div>
  ${isInt?vfSession(v):''}
  ${ui.vfrcp==v.id?vfRcpSheet(v,free):''}
@@ -2773,8 +2815,8 @@ function vfForm(v,c,O){const me=ui.me.id,mine=c.rows[me],open=c.status=='open',r
  const avg=rows.filter(r=>r.scores);const fin=avg.length?avg.reduce((a,r)=>a+r.s20,0)/avg.length:0;
  return`<button class=ugback data-a=vfcopen|>← ${esc(v.title)}</button><div class=vfform>
  <header class=vffh><span class="vfav lg">${esc(cvIni(c.name))}</span><div><h1>${esc(c.name)}</h1><div class=sub>Interview for ${esc(c.position)} · ${esc(v.employer||'')}</div></div><div class=vffin><small>Final mark</small><b>${avg.length?vfR1(open?fin:c.final):'—'}<i>/20</i></b><small>${avg.length} of ${rows.length} interviewer${rows.length==1?'':'s'}</small></div></header>
- <dl class=vfdl>${F.map(([k,x])=>`<div><dt>${k}</dt><dd>${esc(x)}</dd></div>`).join('')}</dl>
- ${rows.map((r,i)=>r.uid==me&&open&&!r.scores&&(c.mode=='hand'||turn==me)?vfMyRow(v,c,r,i):`<section class="vfrowc ${r.scores?'is-done':r.absent?'is-absent':c.mode=='hand'?'is-blur':''}"><header><span class=vfnum>${i+1}</span><b>${esc(r.name)}</b>${r.scores?`<em>${vfR1(r.s20)}<i>/20</i></em>`:r.absent?'<em class=vfab>Not here</em>':`<span class=vfwait>${c.mode=='hand'?'Marks their own row':r.uid==turn?(r.uid==me?'Your turn':'Their turn now'):r.uid==me?'Your turn comes after '+esc(((c.rows[turn]||{}).name||'').split(' ')[0]):'Waiting'}</span>${open&&r.uid==turn&&(ui.me.r=='int'||vfRights().admin)?`<button class=cvlk data-a="vfabsent|${v.id}|${c.app}|${r.uid}">Not here</button>`:''}`}</header>
+ ${ui.vfcd===c.app?vfCandEdit(c):`<dl class=vfdl>${F.map(([k,x])=>`<div><dt>${k}</dt><dd>${esc(x)}</dd></div>`).join('')}</dl>${btn('✏️ Edit recipient details','vfcand|'+c.app)}`}
+ ${rows.map((r,i)=>r.uid==me&&((open&&!r.scores&&(c.mode=='hand'||turn==me))||ui.vfedit===v.id+'|'+c.app)?vfMyRow(v,c,r,i):`<section class="vfrowc ${r.scores?'is-done':r.absent?'is-absent':c.mode=='hand'?'is-blur':''}"><header><span class=vfnum>${i+1}</span><b>${esc(r.name)}</b>${r.scores?`<em>${vfR1(r.s20)}<i>/20</i></em>${r.uid==me&&v.stage=='upcoming'?btn('✏️ Edit my marks','vfedit|'+v.id+'|'+c.app):''}`:r.absent?'<em class=vfab>Not here</em>':`<span class=vfwait>${c.mode=='hand'?'Marks their own row':r.uid==turn?(r.uid==me?'Your turn':'Their turn now'):r.uid==me?'Your turn comes after '+esc(((c.rows[turn]||{}).name||'').split(' ')[0]):'Waiting'}</span>${open&&r.uid==turn&&(ui.me.r=='int'||vfRights().admin)?`<button class=cvlk data-a="vfabsent|${v.id}|${c.app}|${r.uid}">Not here</button>`:''}`}</header>
   ${r.scores?`<p class=vftopic>${esc(r.topic)}</p><div class=vfsc>${r.scores.map((x,j)=>`<span><small>Q${j+1}</small><b>${x}</b></span>`).join('')}</div>`:''}</section>`).join('')}
  <div class=vfnext>${open&&c.mode=='hand'?`<small>Handover: each interviewer marks their own row. When the last row is marked, the Hub works out the final mark by itself.</small>`:open?`<small>${allIn?(canFin?'Everyone has marked. Finish sends this person to Interview results.':'Everyone has marked. The last interviewer, '+esc((c.rows[last]||{}).name||'')+', presses Finish.'):'Finish turns on for the last interviewer when every row is marked.'}</small><button class="vfgo vfgreen" ${allIn&&anyDone&&canFin?`data-a="vffinish|${v.id}|${c.app}"`:'disabled'}>Finish</button>`:`<span class=vfopen>✓ Finished by ${esc(c.finished.by.name)} · ${agoT(c.finished.t)}</span>`}</div></div>`}
 function vfMyRow(v,c,r,i){const k=v.id+'|'+c.app,d=VF.draft[k]||(VF.draft[k]={n:5,topic:'',sc:[]}),n=d.n,sum=d.sc.slice(0,n).reduce((a,b)=>a+(+b||0),0),filled=d.sc.slice(0,n).filter(x=>x!==''&&x!=null).length;
@@ -2786,6 +2828,7 @@ function vfMyRow(v,c,r,i){const k=v.id+'|'+c.app,d=VF.draft[k]||(VF.draft[k]={n:
 document.addEventListener('change',e=>{const k=e.target.dataset&&e.target.dataset.vfsl;if(!k)return;VF.slSel=VF.slSel||[];VF.slSel=e.target.checked?VF.slSel.concat(k):VF.slSel.filter(x=>x!=k);haptic('tick');refreshMain()});
 function vfDraftSave(){try{localStorage.setItem('vf-draft',JSON.stringify(VF.draft||{}))}catch(e){}}
 try{const d=JSON.parse(localStorage.getItem('vf-draft')||'{}');if(d&&typeof d=='object')setTimeout(()=>{VF.draft=Object.assign(d,VF.draft||{})},0)}catch(e){}
+try{const w=JSON.parse(localStorage.getItem('vf-walk')||'{}');if(w&&typeof w=='object')VF.walk=Object.assign({},w,VF.walk||{})}catch(e){}
 document.addEventListener('click',e=>{if(e.target.closest('[data-vfsc],[data-vfn]'))setTimeout(vfDraftSave,0)});document.addEventListener('input',e=>{if(e.target.matches&&e.target.matches('[data-vftopic],[data-vfn]'))setTimeout(vfDraftSave,0)});
 function vfUndoBar(id,app){document.querySelectorAll('.vfundo').forEach(x=>x.remove());const b=document.createElement('div');b.className='vfundo';b.innerHTML='<span>✔ Sent to the next interviewer</span><button>Undo</button><i></i>';b.querySelector('button').onclick=()=>A.vfundo(id,app);document.body.append(b);clearTimeout(VF.undoT);VF.undoT=setTimeout(()=>b.remove(),10000)}
 setInterval(()=>document.querySelectorAll('[data-vfclock]').forEach(x=>x.textContent='⏱ '+vfLeft(+x.dataset.vfclock)+' until 17:30'),30000);
@@ -2823,11 +2866,11 @@ Object.assign(A,{
  vfcadd(id,app){vfAct('/api/vf/cand',{id,app},'✔ Added — the form is open').then(()=>{ui.vfrcp=null;return vfUpLoad().then(()=>{ui.vfc=app;refreshMain()})}).catch(()=>{})},
  vfscore(id,app){const k=id+'|'+app,d=VF.draft[k]||{},sc=(d.sc||[]).slice(0,d.n);if(!String(d.topic||'').trim())return toast('✖ Write the topic of your questions first');
   if(sc.length<d.n||sc.some(x=>x===''||x==null))return toast('✖ Mark every question (0 to 5)');
-  vfAct('/api/vf/score',{id,app,topic:d.topic,scores:sc}).then(()=>{delete VF.draft[k];vfDraftSave();ui.vfc=null;vfUpLoad();vfUndoBar(id,app)}).catch(()=>{})},
+  vfAct('/api/vf/score',{id,app,topic:d.topic,scores:sc}).then(()=>{delete VF.draft[k];vfDraftSave();ui.vfc=null;ui.vfedit=null;vfUpLoad();if(VF.rem)vfRemLoad();vfUndoBar(id,app)}).catch(()=>{})},
  vfundo(id,app){clearTimeout(VF.undoT);document.querySelectorAll('.vfundo').forEach(x=>x.remove());vfAct('/api/vf/unscore',{id,app},'↩ Your marks are back to edit').then(()=>vfUpLoad().then(()=>{ui.vfu=id;ui.vfc=app;refreshMain()})).catch(()=>{})},
  vfrcp(id){ui.vfrcp=id||null;haptic('soft');refreshMain()},
  vfwalk(id){const f=$('#vfwf');if(!f)return;const d=Object.fromEntries(new FormData(f).entries());d.wa=!!d.wa;VF.walk=d;
-  vfAct('/api/vf/cand',{id,walk:d},'✔ Added — the form is open').then(()=>{VF.walk={};ui.vfrcp=null;return vfUpLoad().then(()=>{const v=VF.up.vacs.find(x=>x.id==id),c=v&&v.cands[v.cands.length-1];ui.vfc=c&&c.app;refreshMain()})}).catch(()=>{})},
+  vfAct('/api/vf/cand',{id,walk:d},'✔ Added — the form is open').then(()=>{VF.walk={};try{localStorage.removeItem('vf-walk')}catch(_){};ui.vfrcp=null;return vfUpLoad().then(()=>{const v=VF.up.vacs.find(x=>x.id==id),c=v&&v.cands[v.cands.length-1];ui.vfc=c&&c.app;refreshMain()})}).catch(()=>{})},
  vfsave(id){vfAct('/api/vf/save',{id},'✔ Saved — it’s in every interviewer’s Upcoming').then(vfUpLoad).catch(()=>{})},
  vfpushup(id){if(!sure('pushup'+id,'Finish this vacancy card? It goes to Interview remarks for everyone, finished or not — you can rewind it for latecomers'))return;vfAct('/api/vf/pushup',{id},'✔ Finished — it’s in Interview remarks').then(()=>{ui.vfu=null;vfUpLoad()}).catch(()=>{})},
  vfabsent(id,app,uid){if(!sure('absent'+id+app+uid,'Mark this interviewer as not here? Their row will be skipped'))return;vfAct('/api/vf/absent',{id,app,uid}).then(vfUpLoad).catch(()=>{})},
@@ -2843,7 +2886,11 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
 document.addEventListener('change',e=>{const t=e.target;if(t.matches&&t.matches('[data-vfn]')){const row=t.closest('[data-vfrow]');VF.draft[row.dataset.vfrow].n=+t.value;refreshMain()}
  if(t.dataset&&t.dataset.vfcal){A[t.dataset.vfcal](t.value)}});
 document.addEventListener('input',e=>{const t=e.target;if(t.matches&&t.matches('[data-vftopic]')){VF.draft[t.closest('[data-vfrow]').dataset.vfrow].topic=t.value}});
-document.addEventListener('submit',e=>{if(e.target.id=='vfrq'){e.preventDefault();e.stopImmediatePropagation();VF.rq.q=e.target.q.value.trim();VF.rq.min=e.target.min.value.trim();vfResLoad()}},true);
+document.addEventListener('submit',e=>{if(e.target.id=='vfrq'){e.preventDefault();e.stopImmediatePropagation();VF.rq.q=e.target.q.value.trim();VF.rq.min=e.target.min.value.trim();if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();vfResLoad()}},true);
+document.addEventListener('submit',e=>{if(e.target.id=='wlq'){e.preventDefault();e.stopImmediatePropagation();const qi=e.target.querySelector('[name=q]');ui.wlq=ui.wlq||{day:'',s:''};ui.wlq.s=qi?qi.value.trim():'';if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();refreshMain()}
+ if(e.target.id=='vfrmq'){e.preventDefault();e.stopImmediatePropagation();const qi=e.target.querySelector('[name=q]');VF.remQ=qi?qi.value.trim():'';if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();vfRemLoad()}
+ if(e.target.id=='vfcandf'){e.preventDefault();e.stopImmediatePropagation();const f=e.target,d=Object.fromEntries(new FormData(f).entries());d.id=ui.vfu;d.app=f.dataset.app;
+  api('/api/vf/candedit',d).then(()=>{toast('✔ Recipient details saved');ui.vfcd=null;vfUpLoad()}).catch(er=>toast('✖ '+er.message))}},true);
 function vfMyMark(row){const d=VF.draft[row.dataset.vfrow],sc=d.sc.slice(0,d.n).filter(x=>x!=null&&x!==''),el=row.querySelector('#vfmy');if(el)el.innerHTML=(sc.length?vfR1(sc.reduce((a,b)=>a+b,0)/(d.n*5)*20):'—')+'<i>/20</i>'}
 // Upcoming lives in the Vacancies view: route it to the interview screens
 const vfVacs0=V.vacs;V.vacs=function(g){return(g||'active')=='upcoming'?vfUpcoming():vfVacs0(g)};
@@ -4037,6 +4084,19 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .vfsessl label.off{opacity:.5}.vfsesss{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.vfsesss b{font-size:14px}
 .vfrr.b-excellent .vfmark{background:#2a9d6322;color:#2a9d63}.vfrr.b-good .vfmark{background:#b07a2422;color:#d97706}.vfrr.b-failed .vfmark{background:#ef444422;color:#ef4444}
 .vfbands{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 12px}.vfbands span{font-size:12px;border-radius:99px;padding:4px 10px;background:var(--bg)}
+.wlgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(255px,1fr));gap:12px}
+.wlcard{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:8px}
+.wltop{display:flex;flex-direction:column;gap:2px}.wltop b{font-size:15.5px}.wltop small{color:var(--mu);font-size:12.5px}
+.wlwa{display:inline-block;padding:1px 7px;border-radius:99px;background:#def7e5;color:#0d8044;font-size:11px;font-weight:650}
+.wlmeta{display:flex;flex-wrap:wrap;gap:6px}
+.wlmeta span{font-size:11.5px;padding:3px 8px;border-radius:99px;background:var(--chip);color:var(--mu)}
+.wlrem{font-size:12.5px;color:var(--mu);font-style:italic}
+.wlbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:12px 0}
+.wlviews{margin-left:auto;display:flex;gap:6px}
+.wlact{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:2px}
+.wlupd{color:var(--mu);font-size:11px}
+.vfghost{border:1px solid #f0c987;background:#fdf3e2;color:#8a5a06;border-radius:12px;padding:10px 14px;margin-bottom:10px;display:flex;flex-direction:column;gap:3px;font-size:13px}
+.vfeditbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0 6px;font-size:12.5px;color:var(--mu)}
 .vfdec2{display:grid;gap:6px;justify-items:end}.vfdec2 select{border-radius:10px;padding:6px 8px;border:1px solid var(--bd);background:var(--bg);color:var(--tx)}
 .vfrep{border:1px solid var(--bd);border-radius:18px;padding:16px;margin:12px 0;background:var(--card)}.vfrep.is-ach{border-color:#2a9d63}.vfrep header{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .vfbar{height:8px;border-radius:99px;background:var(--bg);overflow:hidden;margin:10px 0}.vfbar i{display:block;height:100%;background:linear-gradient(90deg,#2140db,#2ecc8f)}.vfrep.is-ach .vfbar i{background:#2a9d63}
@@ -4079,7 +4139,7 @@ const v3Nav=vfNav;vfNav=function(){const r=R[ui.r];if(!r)return;const cur=flat(u
 // ---------- loading and live refresh ----------
 VF.oc=null;VF.rem=null;VF.dr=null;VF.rep=null;VF.ocTab='live';VF.hrF='';VF.rb='';
 function vfOcLoad(){return api('/api/vf/oc').then(r=>{VF.oc=r;vfRefresh()}).catch(e=>{VF.oc={err:e.message};vfRefresh()})}
-function vfRemLoad(){return api('/api/vf/remarks').then(r=>{VF.rem=r;vfRefresh()}).catch(e=>{VF.rem={err:e.message};vfRefresh()})}
+function vfRemLoad(){const qs='?day='+encodeURIComponent(VF.remDay||'')+'&q='+encodeURIComponent(VF.remQ||'');return api('/api/vf/remarks'+qs).then(r=>{VF.rem=r;vfRefresh()}).catch(e=>{VF.rem={err:e.message};vfRefresh()})}
 function vfDrLoad(){return api('/api/vf/draft').then(r=>{VF.dr=r;vfRefresh()}).catch(e=>{VF.dr={err:e.message};vfRefresh()})}
 function vfRepLoad(){api('/api/vf/health').then(h=>{VF.hl=h;vfRefresh()}).catch(()=>{});return api('/api/vf/report').then(r=>{VF.rep=r;vfRefresh()}).catch(e=>{VF.rep={err:e.message};vfRefresh()})}
 LOADERS.vfoc=()=>{vfLoad0();vfOcLoad()};LOADERS.vfrem=()=>{vfLoad0();vfRemLoad()};LOADERS.vfdraft=()=>{vfLoad0();vfDrLoad()};LOADERS.vfrep=()=>{vfLoad0();vfRepLoad()};
@@ -4135,11 +4195,65 @@ document.addEventListener('change',e=>{const t=e.target;if(!VF.sess)return;
 // ---------- Interview remarks ----------
 const vfBand=m=>m>=18?'excellent':m>=15?'good':'failed';
 V.vfrem=function(){const D=VF.rem;if(!D)return'<h1>Interview remarks</h1><div class=sub>Opening…</div>';if(D.err)return`<h1>Interview remarks</h1><p class=bad>${esc(D.err)}</p>`;
- return`<h1>Interview remarks</h1><div class=sub>Vacancy cards the interviewers finished (or that moved here at 17:30). <b>Rewind</b> brings a card back to Upcoming to add people who came late. The recruiter’s <b>Approve</b> opens Interview results.</div>
+ return`<h1>Interview remarks</h1><div class=sub>Vacancy cards the interviewers finished (or that moved here at 17:30). <b>Rewind</b> brings a card back to Upcoming to add people who came late. The recruiter’s <b>Approve</b> opens Interview results. Filter by day or search a position — your own rows keep an <b>Edit my marks</b> button.</div>
  <div class=vfbands><span style="color:#2a9d63">18 and above · excellent</span><span style="color:#d97706">15 to 17.9 · good</span><span style="color:#ef4444">under 15 · failed</span></div>
+ <form id=vfrmq class=vfrq2 autocomplete=off><label class=ugsearch><input name=q type=search placeholder="Position, e.g. Receptionist" value="${esc(VF.remQ||'')}"></label><button class="b p">Search</button></form>
+ <div class=vfdates><button class="ugoc ${!VF.remDay?'on':''}" data-a="vfrema|">All days</button>${vfDayChips(D.days,VF.remDay,'vfrema')}</div>
  ${D.vacs.length?D.vacs.map(v=>`<section class=vfres><header><h3>${esc(v.title)}</h3><small>${esc(v.employer||'')}${v.employer?' · ':''}${v.cands.length} of ${v.expected} interviewed · ${esc(v.remarks.why||'')} · ${agoT(v.remarks.t)}${v.session?' · '+(v.session.mode=='seq'?'Sequence':'Handover'):''}</small></header>
-  ${v.cands.map(c=>`<div class="vfrr b-${vfBand(c.final||0)}"><span class=vfmark style="--m:${(c.final||0)/20}"><b>${vfR1(c.final||0)}</b><i>/20</i></span><span class=vfrrn><b>${esc(c.name)}</b>${c.unfinished?` <i class=vfunf>Not finished · ${c.marked||0} marked</i>`:''}<small>${Object.values(c.rows).filter(r=>r.scores).map(r=>esc(r.name.split(' ')[0])+' '+vfR1(r.s20)+(r.topic?' ('+esc(r.topic)+')':'')).join(' · ')}</small></span></div>`).join('')||'<p class=sub>No recipient.</p>'}
+  ${v.cands.map(c=>`<div class="vfrr b-${vfBand(c.final||0)}"><span class=vfmark style="--m:${(c.final||0)/20}"><b>${vfR1(c.final||0)}</b><i>/20</i></span><span class=vfrrn><b>${esc(c.name)}</b>${c.unfinished?` <i class=vfunf>Not finished · ${c.marked||0} marked</i>`:''}<small>${Object.values(c.rows).filter(r=>r.scores).map(r=>esc(r.name.split(' ')[0])+' '+vfR1(r.s20)+(r.topic?' ('+esc(r.topic)+')':'')).join(' · ')}</small>${c.rows&&c.rows[ui.me.id]&&c.rows[ui.me.id].scores?btn('✏️ Edit my marks','vfedit|'+v.id+'|'+c.app):''}</span></div>${ui.vfedit===v.id+'|'+c.app&&c.rows&&c.rows[ui.me.id]?`<div class=vfeditbar>${btn('✕ Cancel','vfcancel')}<small>Change any mark — press Done and your new marks save over the old ones.</small></div>${vfMyRow(v,c,c.rows[ui.me.id],0)}`:''}`).join('')||'<p class=sub>No recipient.</p>'}
   <footer style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px">${v.canRewind?btn('↩ Rewind to Upcoming','vfrewind|'+v.id):''}${v.canApprove?`<button class=vfgo data-a="vfdecide|${v.id}">Approve — open Interview results</button>`:''}</footer></section>`).join(''):'<div class=vfempty><b>Nothing in Interview remarks</b><small>A vacancy card arrives here when the interviewers press Finish on it.</small></div>'}`};
+
+
+// ---------- Walk-ins: the register desk (virgin daily at 19:00) ----------
+function wlDay(t){return new Date(Number(t||0)+72e5).toISOString().slice(0,10)}
+function wlDayClosed(){return new Date().getHours()>=19}
+const WL_RC={refund:'Refund',still:'Still our member',member:'Our member'};
+function wlCard(c){
+ return`<div class=wlcard><div class=wltop><b>${esc(c.name)}</b><small>${esc(c.phone||'')}${c.wa?' · <span class=wlwa>WhatsApp</span>':''}</small></div>
+  <div class=wlmeta><span>${esc(c.role||'—')}</span><span>${esc(c.gender=='f'?'Female':c.gender=='m'?'Male':'—')}</span><span>${esc(c.fee||'Not paid')}</span><span>${esc(WL_RC[c.reclaim]||'—')}</span></div>
+  ${c.remark?`<div class=wlrem>“${esc(c.remark)}”</div>`:''}
+  <div class=wlact>${btn('✏️ Edit','wledit|'+c.id)}${c.upd?`<small class=wlupd>updated ${agoT(c.upd)}</small>`:''}</div></div>`;
+}
+V.walkins=function(){
+ const tday=wlDay(Date.now()),closed=wlDayClosed();
+ const today=S.cands.filter(c=>c.src=='walk-in'&&wlDay(c.t)==tday).sort((a,b)=>b.t-a.t);
+ const view=ui.wlView||'list',reg=!!ui.wlForm;
+ let h=`<h1>Walk-ins</h1><div class=sub>Register each person who walks in — their card appears right here beneath the button. The desk rolls over <b>virgin at 7:00pm</b>: after that today’s cards live under their date in <b>ELITE walkins</b>.</div>`;
+ h+=`<div class=wlbar>${btn(reg?'✕ Close register':'＋ Register walk-in','wlform',reg?'':'vfgo')}`;
+ if(!reg&&today.length)h+=`<span class=wlviews>${btn('☰ List','wlview|list',view=='list'?'vfgo':'')}${btn('▦ Grid','wlview|grid',view=='grid'?'vfgo':'')}</span>`;
+ h+='</div>';
+ if(reg)h+=V.form('walkin');
+ if(closed&&!reg)h+=`<div class=vfempty><b>Today’s desk closed at 7:00pm.</b><small>${today.length} client${today.length==1?'':'s'} from today moved to ELITE walkins under ${tday} — open that room to search them. The register still works if someone arrives late.</small></div>`;
+ else if(!today.length)h+=`<div class=vfempty><b>No walk-ins registered today.</b><small>Press Register and fill the long form — the card will show up right here.</small></div>`;
+ else if(view=='grid')h+=`<div class=wlgrid>${today.map(wlCard).join('')}</div>`;
+ else h+=`<div class=vftw><table class=vft><thead><tr><th>Name</th><th>Phone</th><th>Position</th><th>Fee</th><th>Reclaiming</th><th></th></tr></thead><tbody>${today.map(c=>`<tr><td><b>${esc(c.name)}</b>${c.remark?`<small>${esc(c.remark)}</small>`:''}</td><td>${esc(c.phone||'—')}${c.wa?'<small>WhatsApp</small>':''}</td><td>${esc(c.role||'—')}</td><td>${esc(c.fee||'—')}</td><td>${esc(WL_RC[c.reclaim]||'—')}</td><td>${btn('✏️ Edit','wledit|'+c.id)}</td></tr>`).join('')}</tbody></table></div>`;
+ return h;
+};
+// ---------- ELITE walkins: every walk-in by date, searchable ----------
+V.wlarch=function(){
+ const q=ui.wlq||{day:'',s:''};
+ const all=S.cands.filter(c=>c.src=='walk-in').sort((a,b)=>b.t-a.t);
+ const sq=String(q.s||'').trim().toLowerCase();
+ const hit=all.filter(c=>{if(q.day&&wlDay(c.t)!=q.day)return false;if(!sq)return true;
+   return String((c.name||'')+' '+(c.phone||'')+' '+(c.role||'')+' '+(c.remark||'')+' '+(c.location||'')).toLowerCase().includes(sq)});
+ const days=[...new Set(all.map(c=>wlDay(c.t)))].sort().reverse().map(d=>({d,n:all.filter(c=>wlDay(c.t)==d).length}));
+ let h=`<h1>ELITE walkins</h1><div class=sub>Every walk-in the desk ever registered, kept under the date they came — after 7:00pm today’s cards read under today’s date here. Search by name, phone, position or a <b>remark word</b> like “served”. ${hit.length} of ${all.length} shown.</div>`;
+ h+=`<form id=wlq class=vfrq2 autocomplete=off><label class=ugsearch><input name=q type=search placeholder="Search name, phone, position or remark (e.g. served)" value="${esc(q.s||'')}"></label><button class="b p">Search</button></form>`;
+ h+=`<div class=vfdates><button class="ugoc ${q.day==''?'on':''}" data-a="wlday|">All days</button>${vfDayChips(days,q.day,'wlday')}</div>`;
+ if(!hit.length)h+=`<div class=vfempty><b>No match.</b><small>Try a different day or a different search word.</small></div>`;
+ else{const groups={};hit.forEach(c=>{(groups[wlDay(c.t)]=groups[wlDay(c.t)]||[]).push(c)});
+   Object.keys(groups).sort().reverse().forEach(d=>{h+=`<h2 class=vfh>${d}${d==wlDay(Date.now())?' · today':''} · ${groups[d].length}</h2><div class=wlgrid>${groups[d].map(wlCard).join('')}</div>`})}
+ return h;
+};
+// ---------- recipient details edit (Interview) ----------
+function vfCandEdit(c){return`<form class="card" id=vfcandf autocomplete=off data-app="${esc(c.app)}"><b>✏️ Edit recipient details — ${esc(c.name)}</b>
+ <div class=vfrow><label>Full name<input name=name value="${esc(c.name)}" required></label>
+ <label>Phone<input name=phone value="${esc(c.phone||'')}" required></label>
+ <label>On WhatsApp<select name=wa><option value="1" ${c.wa?'selected':''}>Yes</option><option value="" ${c.wa?'':'selected'}>No</option></select></label>
+ <label>Gender<select name=gender><option value="" ${c.gender?'':'selected'}>—</option><option value="f" ${c.gender=='f'?'selected':''}>Female</option><option value="m" ${c.gender=='m'?'selected':''}>Male</option></select></label>
+ <label>Where they live<input name=lives value="${esc(c.lives||'')}" placeholder="District / sector"></label>
+ <label>Email<input name=email value="${esc(c.email||'')}" placeholder="Optional"></label></div>
+ <div style="display:flex;gap:8px;justify-content:flex-end">${btn('Cancel','vfcand|')}<button class=vfgo>Save details</button></div></form>`}
 
 // ---------- Interview results: the recruiter's decision ----------
 function vfDecide(c,D){const CT={coming:'Coming on site','no-answer':'Didn’t pick up','not-available':'Not available','not-interested':'Not engaged'};
@@ -4150,7 +4264,10 @@ function vfDecide(c,D){const CT={coming:'Coming on site','no-answer':'Didn’t p
  return`<span class=vfdec2><span class=vfseg2 role=radiogroup aria-label="Decision"><button class="${q===true?'on':''}" data-a="vfq|${c.app}|1">Qualified</button><button class="${q===false?'on no':''}" data-a="vfq|${c.app}|0">Not qualified</button></span>
  ${q===true?`<select data-vfk="${c.app}" aria-label="What happened on the call"><option value="">What happened on the call?</option>${Object.entries(CT).map(([o,l])=>`<option value="${o}" ${k==o?'selected':''}>${l}</option>`).join('')}</select>`:''}
  <button class=vfgo ${q===undefined||(q===true&&!k)?'disabled':`data-a="vfpush|${c.vac}|${c.app}"`}>Save</button></span>`}
-document.addEventListener('change',e=>{const a=e.target.dataset&&e.target.dataset.vfk;if(!a)return;VF.draft['k|'+a]=e.target.value;refreshMain()});
+document.addEventListener('change',e=>{const a=e.target.dataset&&e.target.dataset.vfk;if(!a)return;VF.draft['k|'+a]=e.target.value;refreshMain()},true);
+function vfWalkKeep(e){const t=e.target;if(!t||!t.id||t.id.indexOf('vfwalk-')!==0)return;const k=t.id.slice(7);VF.walk=VF.walk||{};VF.walk[k]=t.value;try{localStorage.setItem('vf-walk',JSON.stringify(VF.walk))}catch(_){}}
+document.addEventListener('input',vfWalkKeep,true);
+document.addEventListener('change',vfWalkKeep,true);
 const vfRes3=V.vfres;V.vfres=function(){const h=vfRes3();if(!VF.res||VF.res.err)return h;
  return h.replace('</div>\n','</div>\n<div class=vfbands><span style="color:#2a9d63">18 and above · excellent</span><span style="color:#d97706">15 to 17.9 · good</span><span style="color:#ef4444">under 15 · failed</span>'+(VF.res.canPush?'<button class=cvlk style="margin-left:auto" data-a=vfgodraft>🗂️ Draft</button>':'')+'</div>\n')};
 

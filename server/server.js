@@ -848,7 +848,7 @@ function route(req, res) {
     if (p === '/api/vf/session' && post) return body(1e4, b => vflow.session(me, b));
     if (p === '/api/vf/rewind' && post) return body(1e4, b => vflow.rewind(me, String(b.id || '')));
     if (p === '/api/vf/rmok' && post) return body(1e4, b => vflow.rmApprove(me, String(b.id || '')));
-    if (p === '/api/vf/remarks') return run(() => vflow.remarks(me));
+    if (p === '/api/vf/remarks') return run(() => vflow.remarks(me, { day: q.get('day'), q: q.get('q') }));
     if (p === '/api/vf/draft') return run(() => vflow.draft(me));
     if (p === '/api/vf/edit' && post) return body(2e4, b => vflow.editVac(me, b));
     if (p === '/api/vf/report') return run(() => vflow.report(me, { id: q.get('id') || '' }));
@@ -857,7 +857,22 @@ function route(req, res) {
     if (p === '/api/vf/interview' && post) return body(1e4, b => vflow.intApprove(me, String(b.id || '')));
     if (p === '/api/vf/upcoming') return run(() => vflow.upcoming(me));
     if (p === '/api/vf/start' && post) return body(1e4, b => vflow.startInt(me, String(b.id || '')));
-    if (p === '/api/vf/cand' && post) return body(1e4, b => vflow.addCand(me, String(b.id || ''), String(b.app || ''), b.walk && typeof b.walk === 'object' ? b.walk : null));
+    if (p === '/api/vf/cand' && post) return body(1e4, b => {
+      const r = vflow.addCand(me, String(b.id || ''), String(b.app || ''), b.walk && typeof b.walk === 'object' ? b.walk : null);
+      // Auto-update policy: a walk-in recipient who already has a client card gets that card
+      // updated in place (no confirmation asked) — same phone or same name+gender wins.
+      if (b.walk && b.walk.name) { try {
+        const st = loadState(), dg = x => String(x || '').replace(/\D/g, '');
+        const ph = dg(b.walk.phone), nm = String(b.walk.name).trim().toLowerCase();
+        if (st && Array.isArray(st.cands)) {
+          let hit = ph.length >= 8 ? st.cands.find(c => c.src === 'walk-in' && dg(c.phone) === ph) : null;
+          if (!hit) hit = st.cands.find(c => c.src === 'walk-in' && String(c.name || '').trim().toLowerCase() === nm);
+          if (hit) { hit.upd = Date.now(); if (['applied', 'screening'].includes(hit.st)) hit.st = 'interview'; commit(st); }
+        }
+      } catch (e) { /* never block the interview over the auto-update */ } }
+      return r;
+    });
+    if (p === '/api/vf/candedit' && post) return body(6e3, b => vflow.editCand(me, b));
     if (p === '/api/vf/unscore' && post) return body(1e4, b => vflow.unscore(me, b));
     if (p === '/api/vf/save' && post) return body(1e4, b => vflow.saveUp(me, String(b.id || '')));
     if (p === '/api/vf/pushup' && post) return body(1e4, b => vflow.pushUp(me, String(b.id || '')));

@@ -120,7 +120,7 @@ module.exports = function ({ DATA_DIR, urgent, staffOf, stateOf, appendActivity,
   }
   function list(p, scope) {
     const R = rights(p); if (!R.view) throw err('Admin hasn’t given you access to vacancies.', 403);
-    const db = load(), want = { active: v => !['done', 'upcoming', 'remarks'].includes(v.stage), remarks: v => v.stage === 'remarks', notices: v => v.stage === 'notice', upcoming: v => v.stage === 'upcoming', all: () => true }[scope] || (() => true);
+    const db = load(), want = { active: v => !['done', 'upcoming', 'remarks'].includes(v.stage) && !(v.closeAt && v.closeAt < Date.now()), remarks: v => v.stage === 'remarks', notices: v => v.stage === 'notice', upcoming: v => v.stage === 'upcoming', all: () => true }[scope] || (() => true);
     return { rights: R, vacs: db.vacs.filter(want).sort((a, b) => b.created - a.created).slice(0, 300).map(v => shape(v, p, R)) };
   }
 
@@ -133,6 +133,7 @@ module.exports = function ({ DATA_DIR, urgent, staffOf, stateOf, appendActivity,
       employer: s(b.employer, 80), loc: s(b.loc, 80), pay: s(b.pay, 60), desc: s(b.desc, 600), reqs: s(b.reqs, 600),
       salMin: Number(b.salMin) || 0, salMax: Number(b.salMax) || 0,
       rules: { cv: !!b.cv, dip: !!b.dip, gender: ['f', 'm'].includes(b.gender) ? b.gender : 'any' },
+      closeAt: Number(b.closeAt) || 0,
       starter: { ...who(p), t: Date.now() }, created: Date.now(), stage: 'post', post: null, call: null, hr: null, int: null, hist: [] };
     hist(v, p, 'stated the vacancy');
     const db = load(); db.vacs.push(v); save(db);
@@ -461,18 +462,24 @@ module.exports = function ({ DATA_DIR, urgent, staffOf, stateOf, appendActivity,
   function score(p, b) {
     const R = rights(p); needInt(p, R);
     const db = load(), v = find(db, String(b.id || '')), c = v.int && v.int.cands && v.int.cands[b.app];
-    if (!c || c.status !== 'open') throw err('This interview is closed.', 409);
+    if (!c) throw err('No such recipient.', 404);
     const row = c.rows[p.id]; if (!row) throw err('You aren’t one of the interviewers on this form.', 403);
-    if (row.scores) throw err('You already marked this person.', 409);
-    const turn = c.mode === 'hand' ? p.id : turnOf(c); if (turn !== p.id) throw err(`It’s ${c.rows[turn] ? c.rows[turn].name : 'another interviewer'}’s turn first. The form comes to you when they press Done yet.`, 409);
+    // Editing: the interviewer who already marked this person may change their marks while the
+    // card sits in Interview remarks (or after a rewind back to Upcoming).
+    const editing = !!row.scores && (v.stage === 'remarks' || v.stage === 'upcoming');
+    if (!editing && c.status !== 'open') throw err('This interview is closed.', 409);
+    if (!editing && row.scores) throw err('You already marked this person.', 409);
+    const turn = c.mode === 'hand' ? p.id : turnOf(c);
+    if (!editing && turn !== p.id) throw err(`It’s ${c.rows[turn] ? c.rows[turn].name : 'another interviewer'}’s turn first. The form comes to you when they press Done yet.`, 409);
     const sc = (Array.isArray(b.scores) ? b.scores : []).map(Number);
     if (sc.length < 1 || sc.length > 20) throw err('Choose between 1 and 20 questions.');
     if (sc.some(x => !(x >= 0 && x <= 5) || Math.round(x * 2) !== x * 2)) throw err('Each question is marked from 0 to 5 (halves allowed).');
     const topic = s(b.topic, 120);
     Object.assign(row, { topic, scores: sc, absent: false, t: Date.now() }); row.s20 = s20(row);
-    hist(v, p, `marked ${c.name}: ${row.s20}/20`);
+    if (editing) { c.final = finalOf(c); hist(v, p, `edited ${c.name}’s marks: ${row.s20}/20`); }
+    else hist(v, p, `marked ${c.name}: ${row.s20}/20`);
     // Handover: when the last row is marked the Hub puts the marks together by itself
-    if (c.mode === 'hand' && Object.values(c.rows).every(r => r.scores || r.absent)) {
+    if (!editing && c.mode === 'hand' && Object.values(c.rows).every(r => r.scores || r.absent)) {
       Object.assign(c, { status: 'done', final: finalOf(c), finished: { id: 'hub', name: 'All interviewers', t: Date.now() }, day: kDay() });
       hist(v, p, `${c.name} finished by every interviewer: ${c.final}/20`);
     }
@@ -540,10 +547,17 @@ module.exports = function ({ DATA_DIR, urgent, staffOf, stateOf, appendActivity,
     hist(v, p, 'approved the interview remarks — decisions are open in Interview results'); save(db); log(p, `approved the interview remarks of “${v.title}”`); ping();
     return { ok: true, day };
   }
-  function remarks(p) {
+  function remarks(p, q) {
+    q = q || {};
     const R = rights(p); if (!(R.int || R.rm || R.admin)) throw err('Interview remarks are for the interviewers and the recruiter.', 403);
-    return { vacs: load().vacs.filter(v => v.stage === 'remarks').sort((a, b) => b.remarks.t - a.remarks.t).map(v => ({ id: v.id, title: v.title, employer: v.employer || '', remarks: v.remarks, session: v.int.session || null,
-      expected: ((v.hr && v.hr.keep) || []).length, cands: Object.values(v.int.cands || {}).sort((a, b) => (b.final || 0) - (a.final || 0)), canRewind: !!(R.int || R.admin), canApprove: !!(R.rm || R.admin) })) };
+    const all = load().vacs.filter(v => v.stage === 'remarks');
+    const day = String(q.day || ''), term = String(q.q || '').trim().toLowerCase();
+    const keep = all.filter(v => (!day || (v.remarks && v.remarks.day === day)) &&
+      (!term || (String(v.title || '') + ' ' + String(v.employer || '')).toLowerCase().includes(term)));
+    const days = {}; all.forEach(v => { const d = v.remarks && v.remarks.day; if (d) days[d] = (days[d] || 0) + 1; });
+    return { vacs: keep.sort((a, b) => b.remarks.t - a.remarks.t).map(v => ({ id: v.id, title: v.title, employer: v.employer || '', remarks: v.remarks, session: v.int.session || null,
+      expected: ((v.hr && v.hr.keep) || []).length, cands: Object.values(v.int.cands || {}).sort((a, b) => (b.final || 0) - (a.final || 0)), canRewind: !!(R.int || R.admin), canApprove: !!(R.rm || R.admin) })),
+      days: Object.keys(days).sort().reverse().map(d => ({ d, n: days[d] })) };
   }
   // every finished interview, one list — for Interview results, the call list and the Waiting list
   const finished = () => load().vacs.flatMap(v => Object.values((v.int && v.int.cands) || {}).filter(c => c.status === 'done').map(c => ({ ...c, vacTitle: v.title, employer: v.employer, vacStage: v.stage })));
@@ -787,5 +801,18 @@ module.exports = function ({ DATA_DIR, urgent, staffOf, stateOf, appendActivity,
     for (const s of v.shortlists || []) { try { const r = await urgent.remote('/api/hub/shortlist/' + encodeURIComponent(s.id)); const j = await r.json(); out.push({ ...s, until: j.until, people: j.people || [] }); } catch (e) { out.push({ ...s, err: 'Not reachable now' }); } }
     return { list: out };
   }
-  return { health, ocOpen, ocList, ocClaim, ocResult, hrOpen, session, rewind, rmApprove, remarks, draft, editVac, report, makeShortlist, shortlistAnswers, hrFilter, unscore, saveUp, pushUp, remove, powers, upcoming, startInt, addCand, score, absent, finish, results, push, callList, called, waiting, served, rights, mine, dailyTasks, dailyText, intPreview, intSend, intReports, irGet, dashboard, dbRoom, dbExport, list, create, claimPost, posted, callApprove, complete, intApprove, grantsView, setGrant, keysView, forge, revoke, unlock, dbList, kDay, setUrgentHook };
+  // recipient details stay editable while the interview is open (Upcoming) or sitting in remarks
+  function editCand(p, b) {
+    const R = rights(p); needInt(p, R);
+    const db = load(), v = find(db, String(b.id || ''));
+    if (!v || !['upcoming', 'remarks'].includes(v.stage)) throw err('This interview isn’t open for changes.', 409);
+    const c = v.int && v.int.cands && v.int.cands[String(b.app || '')]; if (!c) throw err('No such recipient.', 404);
+    const name = s(b.name, 60); if (name.length < 3) throw err('Write the recipient’s full name.');
+    const phone = s(b.phone, 30); if (!/^[+0-9 ()-]{9,16}$/.test(phone)) throw err('Check the phone number, for example 0788 123 456.');
+    const em = s(b.email, 100); if (em && !/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(em)) throw err('Check the email address, or leave it empty.');
+    Object.assign(c, { name, phone, wa: b.wa ? phone : '', email: em, lives: s(b.lives, 80), gender: ['f', 'm'].includes(b.gender) ? b.gender : (c.gender || '') });
+    hist(v, p, `updated ${c.name}’s details`); save(db); log(p, `updated the details of ${c.name} (${v.title})`); ping();
+    return { ok: true };
+  }
+  return { health, ocOpen, ocList, ocClaim, ocResult, hrOpen, session, rewind, rmApprove, remarks, draft, editVac, report, makeShortlist, shortlistAnswers, hrFilter, unscore, saveUp, pushUp, remove, powers, upcoming, startInt, addCand, score, editCand, absent, finish, results, push, callList, called, waiting, served, rights, mine, dailyTasks, dailyText, intPreview, intSend, intReports, irGet, dashboard, dbRoom, dbExport, list, create, claimPost, posted, callApprove, complete, intApprove, grantsView, setGrant, keysView, forge, revoke, unlock, dbList, kDay, setUrgentHook };
 };
