@@ -522,6 +522,16 @@ function snapshot(s) {
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.json': 'application/json', '.yml': 'text/yaml', '.exe': 'application/octet-stream', '.blockmap': 'application/octet-stream', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
 
 const server = http.createServer((req, res) => {
+  try { route(req, res); } catch (e) {
+    // A thrown validation (or any sync bug) must still answer the client —
+    // otherwise the request hangs forever and the UI spins on "Loading…".
+    if (e && e.code === 'BAD_INPUT') return json(res, 400, { error: e.message });
+    unexpectedErrors++;
+    console.error('Hub kept running after an unexpected error:', (e && e.stack) || e);
+    if (!res.headersSent) json(res, 500, { error: 'Something went wrong.' });
+  }
+});
+function route(req, res) {
   req._t0 = Date.now();
   const url = new URL(req.url, 'http://x');
   const p = url.pathname;
@@ -1118,7 +1128,7 @@ const server = http.createServer((req, res) => {
     }
     send(res, 200, data, MIME[path.extname(file)] || 'application/octet-stream');
   });
-});
+}
 
 // ---- live channel + who is online --------------------------------------------------
 const wss = new WebSocketServer({ server });
