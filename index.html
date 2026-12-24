@@ -1283,8 +1283,9 @@ async function openRep(uid){const r=ui.rp,pp=Object.values(r.ov.positions||{}).f
  if(pp&&pp.report){try{r.rep=await api('/api/admin/report?id='+pp.report.id)}catch(e){}}refreshMain()}
 Object.assign(A,{
  rptab(k){Object.assign(ui.rp,{period:k,rep:null,err:null});LOADERS.reports()},
- rptpl(k){Object.assign(ui.rp,{tpl:k,lvl:0,role:'',uid:'',rep:null,err:null});LOADERS.reports()},
- rpback(){Object.assign(ui.rp,{tpl:'',lvl:0,role:'',uid:'',rep:null,err:null});refreshMain()},
+ rptpl(k){Object.assign(ui.rp,{tpl:k,go:false,lvl:0,role:'',uid:'',rep:null,err:null});LOADERS.reports()},
+ rpback(){Object.assign(ui.rp,{tpl:'',go:false,lvl:0,role:'',uid:'',rep:null,err:null});refreshMain()},
+ rpgo(){if(!ui.rp.tpl||ui.rp.go)return;ui.rp.go=true;haptic('success');refreshMain()},
  rpretry(){LOADERS.reports()},
  rpos(role){Object.assign(ui.rp,{lvl:1,role,uid:null,rep:null});refreshMain()},
  rperson(uid){openRep(uid)},
@@ -1339,19 +1340,35 @@ Object.assign(V,{
   ${(m.list||[]).length?`<div class=card><h3>Sent before</h3>${tb(['Period','When','Written by'],m.list.map(r=>[esc(r.label),agoT(r.t),r.ai?'Hub AI':'System']))}</div>`:''}`},
  reports(){if(ui.me.r!='admin')return'<div class=empty>Reports are received in the Admin workspace.</div>';
   const r=ui.rp,ov=r.ov;
-  const TPL={overview:['OV','Company overview','Every position side by side — reports sent, attendance and actions for the chosen period.'],
-   attendance:['AT','Attendance & time','Days present, days late, average arrival and hours on site — every person in one table.'],
-   activity:['AC','Activity & output','What everyone actually did: actions per person, ranked, with days present.'],
-   compliance:['SR','Reports sent','Who sent their “Let’s get it” report for this period — and who is still missing.'],
-   person:['PR','One person','Open any person’s full report: their figures, their report text, and a download.']};
+  const TPL={overview:['OV','Company overview','Every position side by side — reports sent, attendance and actions for the chosen period.',
+    ['KPI tiles for every position: people, reports sent, actions and days present','Tap any position to drill into its people, then into one person','Company totals for the chosen period']],
+   attendance:['AT','Attendance & time','Days present, days late, average arrival and hours on site — every person in one table.',
+    ['One row per person: days present, days late, average arrival and hours on site','A totals row for the whole team','Sorted by position, then by name']],
+   activity:['AC','Activity & output','What everyone actually did: actions per person, ranked, with days present.',
+    ['Everyone ranked by the actions they took in the period','Days present beside each person','Who hasn’t sent a report yet, marked on the list']],
+   compliance:['SR','Reports sent','Who sent their “Let’s get it” report for this period — and who is still missing.',
+    ['Who sent their report and who is still missing','A completion meter for every position','The names of everyone missing, right on the meter']],
+   person:['PR','One person','Open any person’s full report: their figures, their report text, and a download.',
+    ['Pick any person to open their full report','Their figures: actions, days present, late days and average arrival','Their report text, or an honest note when nothing was sent']]};
   const tpl=TPL[r.tpl]?r.tpl:'';
   const gtools=`<div class=rptools>${seg(r.period,'rptab')}<input type=date class=datein data-ch="rp.date" aria-label="Report date" value="${r.date}" max="${todayKey()}"></div>`;
   if(!tpl){const ppl=ov?Object.values(ov.positions).flat():[];
    return`<h1>Reports</h1><div class=sub>Choose a template. Every number here is worked out from what the team actually did in the system — what they sent, when they came, and what they moved.</div>
    ${gtools}
-   <div class=tplgrid>${Object.keys(TPL).map(k=>{const m=TPL[k][0],t=TPL[k][1],dd=TPL[k][2];return`<button class=tplcard data-a="rptpl|${k}"><div class=tpmono>${m}</div><b>${t}</b><small>${dd}</small><span class=go>Open →</span></button>`}).join('')}</div>
+   <div class=tplgrid>${Object.keys(TPL).map(k=>{const m=TPL[k][0],t=TPL[k][1],dd=TPL[k][2];return`<button class=tplcard data-a="rptpl|${k}"><div class=tpmono>${m}</div><b>${t}</b><small>${dd}</small><span class=go>Review →</span></button>`}).join('')}</div>
    ${ov?`<p class=sub>${Object.keys(ov.positions).length} position${Object.keys(ov.positions).length==1?'':'s'} · ${ppl.length} people · ${esc(ov.window.label)}</p>`:'<div class=sub>Loading the numbers for this period…</div>'}`}
   const ttl=TPL[tpl][1],tdesc=TPL[tpl][2];
+  if(!r.go){ // review first: look over what will be reported, then Let's get it opens it
+   const bullets=TPL[tpl][3]||[],win=ov?esc(ov.window.label):'…';
+   const all=ov?Object.values(ov.positions).flat():[];
+   const tile=(l,v)=>`<div class=k><span>${l}</span><b>${v}</b></div>`;
+   return`<div class=hrow><div><h1>${ttl}</h1><div class=sub>Review what you’re about to report — then press <b>Let’s get it</b>.</div></div>
+    <div class=rptools>${seg(r.period,'rptab')}<input type=date class=datein data-ch="rp.date" aria-label="Report date" value="${r.date}" max="${todayKey()}">${btn('Templates','rpback')}</div></div>
+    <div class=card><div style="display:flex;gap:14px;align-items:center"><div class=tpmono>${TPL[tpl][0]}</div><div><h3 style="margin:0">${ttl}</h3><small class=sub>${tdesc}</small></div></div></div>
+    <div class=card><h3>This report covers</h3><p class=sub><b>${win}</b> · ${r.period[0].toUpperCase()+r.period.slice(1)}</p>
+     <div class="g mini">${tile('Positions',ov?Object.keys(ov.positions).length:'…')}${tile('People',ov?all.length:'…')}${tile('Reports sent',ov?all.filter(p=>p.report).length:'…')}${tile('Actions',ov?all.reduce((s,p)=>s+(((p.stats||{}).actions)||0),0):'…')}</div></div>
+    <div class=card><h3>What you’ll get</h3>${bullets.map(b=>`<p class=sub style="margin:8px 0">• ${b}</p>`).join('')}</div>
+    ${r.err?`<div class=card><p class=bad>${esc(r.err)}</p><div class=row>${btn('Try again','rpretry','p')}</div></div>`:`<div class="card letsgo"><button class=lgbtn data-a=rpgo><span>Let’s get it</span><i>✨</i></button><p class=sub>Opens the report on this screen — check the numbers, then Download it from there.</p></div>`}`}
   const head=`<div class=hrow><div><h1>${ttl}</h1><div class=sub>${ov?esc(ov.window.label):'…'} · ${tdesc}</div></div>
    <div class=rptools>${seg(r.period,'rptab')}<input type=date class=datein data-ch="rp.date" aria-label="Report date" value="${r.date}" max="${todayKey()}">${btn('⬇ Download','rpdl|'+(r.lvl==2?'user':r.lvl==1?'position':'all'),'p')}${btn('Templates','rpback')}</div></div>`;
   if(r.err)return head+`<div class=card><p class=bad>${esc(r.err)}</p><div class=row>${btn('Try again','rpretry','p')}</div></div>`;
