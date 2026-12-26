@@ -170,6 +170,9 @@ module.exports = function makeOffice(ctx) {
 
   // ---------------- reports ----------------
   const LABEL = { daily: 'Daily', weekly: 'Weekly', monthly: 'Monthly', annual: 'Annual' };
+  // The employee chooses the on-screen design; the same choice is stored with
+  // the report so Admin sees exactly what the employee chose.
+  const REPORT_STYLES = ['aurora', 'paper', 'graphite'];
   function windowFor(period, date) {
     const d = date && /^\d{4}-\d\d-\d\d$/.test(date) ? new Date(date + 'T12:00:00') : new Date();
     let from, to, label;
@@ -208,7 +211,9 @@ module.exports = function makeOffice(ctx) {
     return lines.join('\n');
   }
   const readReports = () => { try { return fs.readFileSync(REP, 'utf8').split('\n').filter(Boolean).map(l => { try { return JSON.parse(l); } catch (e) { return null; } }).filter(Boolean); } catch (e) { return []; } };
-  async function makeReport(uid, period) {
+  async function makeReport(uid, period, style) {
+    style = String(style || 'aurora');
+    if (!REPORT_STYLES.includes(style)) throw err('Choose Aurora, Paper, or Graphite.');
     const p = staffById(uid); if (!p) throw err('Sign in first.');
     if (p.role === 'admin') throw err('Admin receives reports; Admin doesn’t send one.');
     const w = windowFor(period), st = statsFor(uid, w);
@@ -220,14 +225,14 @@ module.exports = function makeOffice(ctx) {
     if (!text) text = plainReport(p, w, st);
     let daily = []; try { daily = extraFor ? extraFor(p, w) : []; } catch (e) { daily = []; }
     if (daily.length && dailyText) text += '\n' + dailyText(daily);
-    const rec = { id: 'RPT-' + tok(5), uid, name: p.name, role: p.role, dept: p.dept, period: w.period, from: w.from, to: w.to, label: w.label, t: Date.now(), stats: st.s, text, ai: byAI, aiNote, daily };
+    const rec = { id: 'RPT-' + tok(5), uid, name: p.name, role: p.role, dept: p.dept, period: w.period, from: w.from, to: w.to, label: w.label, t: Date.now(), style, stats: st.s, text, ai: byAI, aiNote, daily };
     fs.appendFileSync(REP, JSON.stringify(rec) + '\n');
     appendActivity({ t: rec.t, by: p.name, uid: p.id, role: p.role, text: 'sent a ' + w.period + ' report to Admin' });
     hubNote(['admin'], '📊 ' + p.name + ' (' + p.dept + ') sent their ' + w.period + ' report');
     broadcast({ type: 'report', id: rec.id, period: rec.period, from: rec.from });
     return rec;
   }
-  function myReports(uid) { return readReports().filter(r => r.uid === uid).reverse().slice(0, 30).map(r => ({ id: r.id, period: r.period, label: r.label, t: r.t, ai: r.ai })); }
+  function myReports(uid) { return readReports().filter(r => r.uid === uid).reverse().slice(0, 30).map(r => ({ id: r.id, period: r.period, label: r.label, t: r.t, ai: r.ai, style: r.style || 'aurora' })); }
   function getReport(id) { return readReports().find(r => r.id === id) || null; }
   function latestFor(uid, w, reps) { return reps.filter(r => r.uid === uid && r.period === w.period && r.from === w.from).sort((a, b) => b.t - a.t)[0] || null; }
   function overview(period, date) {
@@ -235,7 +240,7 @@ module.exports = function makeOffice(ctx) {
     const positions = {};
     (s.staff || []).filter(p => p.role !== 'admin').forEach(p => {
       const st = statsFor(p.id, w), r = latestFor(p.id, w, reps);
-      (positions[p.role] = positions[p.role] || []).push({ id: p.id, name: p.name, dept: p.dept, stats: st.s, report: r ? { id: r.id, t: r.t, ai: r.ai } : null });
+      (positions[p.role] = positions[p.role] || []).push({ id: p.id, name: p.name, dept: p.dept, stats: st.s, report: r ? { id: r.id, t: r.t, ai: r.ai, style: r.style || 'aurora' } : null });
     });
     return { window: w, positions };
   }

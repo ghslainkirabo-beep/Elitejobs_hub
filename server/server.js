@@ -600,7 +600,7 @@ function route(req, res) {
   if (p === '/api/att/settings' && post) return jsonBody(req, res, 1e4, b => office.setCfg(b, req));
   if (p === '/api/att/rotate' && post) return jsonBody(req, res, 1e4, () => { const c = office.rotate(); office.secEvent('The attendance QR code was replaced. Print and put up the new one.', ['admin', 'it']); return c; });
   // ---- reports ----
-  if (p === '/api/myreport' && post) return jsonBody(req, res, 1e4, b => office.makeReport(b.uid ? V.id(b.uid, 'person') : '', V.oneOf(String(b.period || 'daily'), ['daily', 'weekly', 'monthly', 'annual'], 'period')));
+  if (p === '/api/myreport' && post) return jsonBody(req, res, 1e4, b => office.makeReport(b.uid ? V.id(b.uid, 'person') : '', V.oneOf(String(b.period || 'daily'), ['daily', 'weekly', 'monthly', 'annual'], 'period'), V.oneOf(String(b.style || 'aurora'), ['aurora', 'paper', 'graphite'], 'style')));
   if (p === '/api/myreports') return json(res, 200, office.myReports(url.searchParams.get('uid') || ''));
   if (p === '/api/admin/overview') return json(res, 200, office.overview(V.oneOf(url.searchParams.get('period') || 'daily', ['daily', 'weekly', 'monthly', 'annual'], 'period'), V.day(url.searchParams.get('date') || '')));
   if (p === '/api/admin/report') return json(res, 200, office.getReport(url.searchParams.get('id') ? V.id(url.searchParams.get('id'), 'report') : ''));
