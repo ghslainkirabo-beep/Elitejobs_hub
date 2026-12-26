@@ -1293,6 +1293,10 @@ const hrsT=(a,b)=>{if(!a||!b)return'—';const h=(b-a)/36e5;return Math.floor(h)
 const initials=n=>esc(String(n||'?').split(' ').map(x=>x[0]).slice(0,2).join('').toUpperCase());
 function saveFile(name,html){const b=new Blob([html],{type:'text/html'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000)}
 const PERIODS=[['daily','Daily'],['weekly','Weekly'],['monthly','Monthly'],['annual','Annually']];
+const REPORT_STYLES=[['aurora','Aurora','Animated violet sky'],['paper','Paper','Clean white'],['graphite','Graphite','Dark titanium']];
+const reportStyle=s=>REPORT_STYLES.some(x=>x[0]===s)?s:'aurora';
+const reportStyleName=s=>(REPORT_STYLES.find(x=>x[0]===reportStyle(s))||REPORT_STYLES[0])[1];
+const reportStylePicker=cur=>`<div class=mrstyle><div class=irlbl>Report style</div><div class=irtpls role=radiogroup aria-label="Report style">${REPORT_STYLES.map(([k,l,d])=>`<button type=button role=radio aria-checked=${reportStyle(cur)==k} class="irtpl tp-${k} ${reportStyle(cur)==k?'on':''}" data-a="mrstyle|${k}"><i aria-hidden=true></i><b>${l}</b><small>${d}</small></button>`).join('')}</div><p class=sub>Choose the design you like. It will be used here and when Admin opens the report.</p></div>`;
 const seg=(cur,act)=>`<div class=seg role=tablist>${PERIODS.map(([k,l])=>`<button role=tab aria-selected=${k==cur} class="${k==cur?'on':''}" data-a="${act}|${k}">${l}</button>`).join('')}</div>`;
 
 // fairness: words that must never drive a hiring decision
@@ -1335,8 +1339,9 @@ Object.assign(A,{
   clearInterval(ui.ma.poll);ui.ma.poll=setInterval(()=>{if(!ui.ma.link||Date.now()>ui.ma.link.expires){clearInterval(ui.ma.poll);if(ui.ma.link){ui.ma.link=null;refreshMain()}return}LOADERS.myatt()},3000)}catch(e){toast('✖ '+e.message)}},
  linkcancel(){ui.ma.link=null;clearInterval(ui.ma.poll);refreshMain()},
  mrp(k){ui.mr=ui.mr||{};ui.mr.period=k;refreshMain()},
+ mrstyle(k){ui.mr=ui.mr||{};if(REPORT_STYLES.some(x=>x[0]===k)){ui.mr.style=k;haptic('tick');refreshMain()}},
  async letsgo(){const m=ui.mr=ui.mr||{period:'daily'};if(m.busy)return;m.busy=true;m.out=null;refreshMain();
-  try{m.out=await api('/api/myreport',{uid:ui.me.id,period:m.period});haptic('success');tone(784,.3,.03)}catch(e){m.out={err:e.message};haptic('error')}
+  try{m.out=await api('/api/myreport',{uid:ui.me.id,period:m.period,style:reportStyle(m.style)});haptic('success');tone(784,.3,.03)}catch(e){m.out={err:e.message};haptic('error')}
   m.busy=false;LOADERS.myreport();refreshMain()},
  async attrotate(){if(!ui.at.sure){ui.at.sure=true;refreshMain();setTimeout(()=>{ui.at.sure=false;refreshMain()},5000);return}ui.at.sure=false;
   try{await api('/api/att/rotate',{});ui.at.qr=null;toast('New QR code created — print and put it up. The old one stops working now.');LOADERS.attendance()}catch(e){toast('✖ '+e.message)}},
@@ -1374,8 +1379,8 @@ Object.assign(V,{
   <div class=card><h3>My recent days</h3>${m.days.length?tb(['Day','In','Out','On site',''],m.days.map(r=>[new Date(r.day+'T12:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'}),hmT(r.in),hmT(r.out),hrsT(r.in,r.out),r.late?bdg('Late '+r.late+'m'):bdg('Early')])):'<div class=empty>No check-ins yet.</div>'}</div></div>`},
  myreport(){if(ui.me.r=='admin')return'<div class=empty>Admin receives reports from everyone; there is nothing to send from here.</div>';const m=ui.mr=ui.mr||{period:'daily'};
   return`<h1>My report</h1><div class=sub>Press <b>Let’s get it</b> and Hub AI gathers what you did and your attendance, writes a clear professional report, and sends it straight to Admin.</div>
-  <div class="card letsgo">${seg(m.period,'mrp')}<button class="lgbtn ${m.busy?'busy':''}" data-a=letsgo ${m.busy?'disabled':''}><span>${m.busy?'Writing your report…':'Let’s get it'}</span><i>✨</i></button>${m.busy?'<div class=building><i></i></div>':''}${aiReady()?'':'<p class=sub>AI isn’t switched on, so the report will contain your figures without the written summary.</p>'}</div>
-  ${m.out?(m.out.err?`<div class=card><p class=bad>✖ ${esc(m.out.err)}</p></div>`:`<div class="card repdoc"><div class=rdh><div><h3>${esc(m.out.label)}</h3><small>${m.out.ai?'Written by Hub AI':'Figures from the system'} · sent to Admin ✓</small></div></div>${repKpis(m.out.stats)}<div class=aiout>${md(m.out.text)}</div></div>`):''}
+  <div class="card letsgo">${seg(m.period,'mrp')}${reportStylePicker(m.style)}<button class="lgbtn ${m.busy?'busy':''}" data-a=letsgo ${m.busy?'disabled':''}><span>${m.busy?'Writing your report…':'Let’s get it'}</span><i>✨</i></button>${m.busy?'<div class=building><i></i></div>':''}${aiReady()?'':'<p class=sub>AI isn’t switched on, so the report will contain your figures without the written summary.</p>'}</div>
+  ${m.out?(m.out.err?`<div class=card><p class=bad>✖ ${esc(m.out.err)}</p></div>`:reportDoc(m.out)):''}
   ${(m.list||[]).length?`<div class=card><h3>Sent before</h3>${tb(['Period','When','Written by'],m.list.map(r=>[esc(r.label),agoT(r.t),r.ai?'Hub AI':'System']))}</div>`:''}`},
  reports(){if(ui.me.r!='admin')return'<div class=empty>Reports are received in the Admin workspace.</div>';
   const r=ui.rp,ov=r.ov;
@@ -1424,8 +1429,8 @@ Object.assign(V,{
   const pplGrid=(ps,role)=>`<div class=pgrid>${ps.map(p=>`<button class="pcard person" data-a="rperson|${p.id}" style="--c:${(R[p.role||role]||R.admin).c}"><div class=pav>${initials(p.name)}</div><b>${esc(p.name)}</b><small>${esc(p.id)}</small>${p.report?bdg(p.report.ai?'AI report':'Report sent'):bdg('No report')}
    <div class=pstats><span><b>${(p.stats||{}).actions||0}</b> actions</span><span><b>${(p.stats||{}).daysPresent||0}</b> present</span><span><b>${(p.stats||{}).lateDays||0}</b> late</span></div></button>`).join('')||'<div class=empty>Nobody here yet.</div>'}</div>`;
   const personDoc=()=>{const p=ppl.find(x=>x.id==r.uid)||{stats:{}},rep=r.rep;
-   return`<div class="card repdoc"><div class=rdh><div class=pav>${initials(p.name||'?')}</div><div><h3>${esc(p.name||'')}</h3><small>${esc(p.dept||'')} · ${esc(p.id||'')} · ${esc(ov.window.label)}</small></div>${btn('⬇ Download','rpdl|user','p')}</div>
-    ${repKpis(p.stats)}${rep?`<p class=sub>${rep.ai?'Written by Hub AI':'Figures from the system'} · sent ${agoT(rep.t)}</p><div class=aiout>${md(rep.text)}</div>`:`<div class=warn>No report was sent for this period. The figures above come straight from the system and their QR check-ins.</div>`}</div>`};
+   const doc=rep?Object.assign({},rep,{name:p.name||rep.name,dept:p.dept||rep.dept,id:p.id||rep.id,label:ov.window.label,stats:p.stats}):{name:p.name||'',dept:p.dept||'',id:p.id||'',label:ov.window.label,stats:p.stats||{},text:'No report was sent for this period. The figures above come straight from the system and their QR check-ins.',empty:true,style:'paper',period:r.period};
+   return reportDoc(doc,btn('⬇ Download','rpdl|user','p'))};
   if(tpl=='attendance'){const L=ppl.slice().sort((a,b)=>R[a.role].n.localeCompare(R[b.role].n)||a.name.localeCompare(b.name));
    const mins=L.map(x=>String((x.stats||{}).avgArrival||'')).filter(s=>/^\d{1,2}:\d{2}$/.test(s)).map(s=>{const hp=s.split(':'),h=+hp[0],m=+hp[1];return h*60+m});
    const tot=mins.reduce((a,b)=>a+b,0);
@@ -1449,7 +1454,22 @@ Object.assign(V,{
   return head+crumbs+kpibox(ppl)+posGrid();
  }
 });
-const repKpis=s=>`<div class="g mini"><div class=k><span>Actions</span><b>${s.actions||0}</b></div><div class=k><span>Days present</span><b>${s.daysPresent||0}</b></div><div class=k><span>Days late</span><b>${s.lateDays||0}</b></div><div class=k><span>Avg arrival</span><b>${s.avgArrival||'—'}</b></div><div class=k><span>Hours on site</span><b>${s.hoursOnSite||0}</b></div></div>`;
+const repKpis=s=>{s=s||{};const K=[['Actions',s.actions||0],['Days present',s.daysPresent||0],['Days late',s.lateDays||0],['Avg arrival',s.avgArrival||'—'],['Hours on site',s.hoursOnSite||0]];return`<div class="g mini rep-kpis">${K.map(([l,v],i)=>`<div class=k style="--i:${i};animation-delay:${i*65}ms"><span>${l}</span><b>${esc(v)}</b></div>`).join('')}</div>`};
+// One renderer for the employee and Admin: the chosen style travels with the
+// report, while the text and figures remain exactly the ones already stored.
+const reportDoc=(o,action)=>{o=o||{};const s=o.stats||{},style=reportStyle(o.style),label=o.label||'Report',period=({daily:'Daily',weekly:'Weekly',monthly:'Monthly',annual:'Annual'})[o.period]||'',meta=[o.dept,o.uid||o.id].filter(Boolean).map(esc).join(' · ');
+ const body=o.empty?`<div class=warn>${esc(o.text||'')}</div>`:md(o.text||'');
+ return`<article class="irdoc repdoc srdoc ir-${style}" data-report-style="${style}"><header class="irh rdh"><span class=irlogo aria-hidden=true>${irMark()}</span><div><small>Elitejobs Rwanda · ${period?period+' report':esc(label)+' report'}</small><h2>${esc(o.name||label)}</h2><p>${meta?meta+' · ':''}${esc(label)}${o.t?' · sent '+agoT(o.t):''}</p></div>${action||''}</header>${repKpis(s)}<div class="aiout srbody">${body}</div><footer class=irfoot>${o.ai?'Written by Hub AI from the recorded figures':'Figures from the system'} · ${reportStyleName(style)} design${o.t?' · sent to Admin ✓':''}</footer></article>`};
+const STAFF_REPORT_CSS=`
+.mrstyle{width:100%;text-align:left;margin:2px 0 4px}.mrstyle .sub{margin:7px 0 0;font-size:12.5px}.mrstyle .irtpls{width:100%}.mrstyle .tp-aurora i{background-size:200% 200%;animation:reportSwatch 5s ease-in-out infinite}
+.srdoc{box-shadow:0 22px 60px -36px rgba(15,23,42,.45);animation:reportDocIn .55s cubic-bezier(.2,.8,.2,1) both}.srdoc .irh>div:nth-child(2){flex:1;min-width:0}.srdoc .irh>.b{flex:none}
+.srdoc.ir-aurora .irh{background:radial-gradient(130% 160% at 0% 0%,#4f6cf0 0%,#1f3435 42%,#0c1516 100%);background-size:200% 200%;animation:reportAurora 12s ease-in-out infinite}.srdoc.ir-aurora .irh:after{content:"";position:absolute;top:-80%;left:-35%;width:28%;height:260%;background:linear-gradient(90deg,transparent,#ffffff38,transparent);transform:rotate(18deg);animation:reportSheen 7s ease-in-out infinite;pointer-events:none}
+.srdoc .rep-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:1px;background:var(--line);border-bottom:1px solid var(--line);margin:0}.srdoc .rep-kpis .k{background:var(--card);border:0;border-radius:0;padding:16px 18px;animation:reportRise .6s cubic-bezier(.2,.8,.2,1) both}.srdoc .rep-kpis .k b{font-size:25px;font-variant-numeric:tabular-nums}.srdoc .rep-kpis .k span{font-size:12px;color:var(--mut)}
+.srdoc .srbody{padding:20px 32px 8px;margin:0;color:var(--ink)}.srdoc .srbody>*{animation:reportFade .55s cubic-bezier(.2,.8,.2,1) both}.srdoc .srbody>*:nth-child(2){animation-delay:70ms}.srdoc .srbody>*:nth-child(3){animation-delay:140ms}.srdoc .srbody>*:nth-child(4){animation-delay:210ms}.srdoc .srbody>*:nth-child(5){animation-delay:280ms}.srdoc .srbody h4{margin:18px 0 6px;font-size:15px;color:var(--ac)}.srdoc .srbody p{margin:0 0 8px}.srdoc .srbody ul{padding-left:20px;margin:4px 0}.srdoc .srbody li{margin:3px 0;line-height:1.55}.srdoc .srbody .warn{margin:0}
+@keyframes reportDocIn{from{opacity:0;transform:translateY(12px) scale(.99)}to{opacity:1;transform:none}}@keyframes reportRise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}@keyframes reportFade{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}@keyframes reportAurora{0%,100%{background-position:0% 0%}50%{background-position:100% 100%}}@keyframes reportSheen{0%,65%{left:-35%;opacity:0}75%{opacity:.7}100%{left:125%;opacity:0}}@keyframes reportSwatch{0%,100%{background-position:0% 50%}50%{background-position:100% 50%}}
+@media(max-width:600px){.srdoc .srbody{padding:16px 20px 8px}.srdoc .rep-kpis .k{padding:12px 14px}.srdoc .irh{flex-wrap:wrap}.srdoc .irh>.b{width:100%;justify-content:center}}
+@media(prefers-reduced-motion:reduce){.srdoc,.srdoc .rep-kpis .k,.srdoc .srbody>*,.mrstyle .tp-aurora i{animation:none!important;opacity:1!important;transform:none!important}}`;
+document.head.insertAdjacentHTML('beforeend',`<style>${STAFF_REPORT_CSS}</style>`);
 
 // interviews: ranked scorecards with the fairness review
 V._ints=V.ints;V.ints=a=>{if(a!='done')return V._ints(a);const L=Q.ints('done').slice().sort((x,y)=>(y.score||0)-(x.score||0));
